@@ -1,6 +1,7 @@
 import { prisma } from '../db/prisma.js';
 import { ErrorApi } from '../utils/error-api.js';
 import { obtenerDetalleLugar } from './places.services.js';
+import { ESTADOS_EN_CURSO } from './analisis.services.js';
 import type { AltaGoogle, AltaManual, AltaRestaurante } from '../validaciones/restaurantes.validaciones.js';
 
 // Lo que devuelve la API al crear el local (RestauranteResumen en el contrato)
@@ -23,7 +24,14 @@ interface CanalNuevo {
 export async function obtenerMiRestaurante(userId: string) {
     const local = await prisma.restaurante.findUnique({
         where: { owner_id: userId },
-        select: { id: true, nombre: true, origen: true, alta_estado: true },
+        select: {
+            id: true,
+            nombre: true,
+            origen: true,
+            alta_estado: true,
+            // El análisis sin terminar, si lo hay, para volver a S03
+            analisis: { where: { estado: { in: ESTADOS_EN_CURSO } }, select: { id: true }, take: 1 },
+        },
     });
 
     // Sin local todavía: el cliente lo manda a buscarlo (S02)
@@ -39,6 +47,8 @@ export async function obtenerMiRestaurante(userId: string) {
             altaEstado: local.alta_estado,
         },
         altaEstado: local.alta_estado,
+        // Solo aparece si hay un análisis EN_COLA o EN_CURSO (contrato)
+        ...(local.analisis.length > 0 ? { analisisEnCursoId: local.analisis[0].id } : {}),
     };
 }
 
