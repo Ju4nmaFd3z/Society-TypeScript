@@ -11,8 +11,8 @@ src/
 ├── routes/           asocia cada método y camino con su controlador
 ├── controllers/      traduce entre HTTP y los servicios (lee req, responde con res)
 ├── services/         lógica de negocio, sin nada de Express
-├── validaciones/     reglas del cuerpo de cada petición, con zod
-├── trabajos/         una función por tipo de trabajo del worker (manejadores.ts)
+├── validaciones/     reglas del cuerpo y del :id de cada petición, con zod
+├── trabajos/         una función por tipo de trabajo del worker (manejadores.ts) y el trabajo ANALISIS (analisis.ts)
 ├── db/               conexión de Prisma y cliente de Supabase Auth, compartidos por toda la API
 ├── middlewares/      404, manejador de errores, requiereAuth (rutas privadas) y requiereSecretoTrabajos (rutas del worker)
 ├── types/            amplía la Request de Express con userId
@@ -27,9 +27,10 @@ src/
 | `POST /auth/registro` | pública | crea el usuario en Supabase Auth (ya confirmado) y su `perfil_usuario`. Devuelve la sesión |
 | `POST /auth/acceso` | pública | inicia sesión y devuelve `{accessToken, refreshToken, expiraEn}` |
 | `GET /places/search?q=&pageToken=` | con token | busca en Google Places y devuelve `{resultados, nextPageToken?}`, cada resultado con hasta 5 `fotos` (`{name, atribuciones}`). La página siguiente se pide con `pageToken`. 429 `LIMITE_ALCANZADO` si Google agota la cuota |
-| `GET /restaurantes/mio` | con token | dice en qué punto del alta está el usuario: `{restaurante, altaEstado}`. Sin local, `restaurante: null` y `altaEstado: SIN_LOCAL`. Solo lee el local de quien pregunta |
+| `GET /restaurantes/mio` | con token | dice en qué punto del alta está el usuario: `{restaurante, altaEstado, analisisEnCursoId?}`. Sin local, `restaurante: null` y `altaEstado: SIN_LOCAL`. `analisisEnCursoId` solo aparece si hay un análisis `EN_COLA` o `EN_CURSO`. Solo lee el local de quien pregunta |
 | `GET /places/photo?name=&maxWidthPx=` | con token | recibe el `name` de una foto y devuelve `{photoUri}`. 400 si `name` o `maxWidthPx` no son válidos, 404 si la foto no existe |
 | `POST /restaurantes` | con token | da de alta el local del usuario y lo deja en `CREADO`. Con `origen: GOOGLE` lee los datos básicos en Place Details y guarda la web y el teléfono como canales; con `origen: MANUAL` guarda lo que escribe el usuario. Devuelve `{id, nombre, origen, altaEstado}`. 400 `VALIDACION` si el cuerpo no es válido, 409 `DUPLICADO` si el usuario ya tiene local o el local de Google ya es de otra cuenta |
+| `POST /restaurantes/{id}/analisis` | con token | crea el análisis del local con sus 5 pasos, lo encola como trabajo `ANALISIS` y pone el alta en `ANALIZANDO`. Responde 202 `{analisisId}`. Si ya hay uno sin terminar, devuelve ese (salvo que su trabajo haya acabado en `ERROR`: entonces lo cierra y crea otro). 404 `NO_ENCONTRADO` si el local no existe o es de otra cuenta |
 | `POST /auth/refresco` | pública | con `{refreshToken}` devuelve dos tokens nuevos. El usado deja de valer. 401 `SESION_CADUCADA` si no vale |
 
 Las rutas privadas llevan `requiereAuth` delante del controlador. Exige la cabecera `Authorization: Bearer <accessToken>`, la valida con Supabase y deja el id del usuario en `req.userId`. Sin token o con uno no válido responde 401 `SESION_CADUCADA`. El detalle de cada ruta está en el [contrato](../contrato/openapi.yaml).
@@ -54,6 +55,8 @@ Lo que tarda (análisis, imágenes, publicar en Instagram) no se hace en la peti
 | `POST /trabajos/barrido` | `pg_cron`, cada minuto | rescata los trabajos colgados más de 10 min y ejecuta los pendientes cuya espera ha vencido |
 
 Cada trabajo pasa por `PENDIENTE` → `EN_CURSO` → `HECHO`, o `ERROR` si una fase falla cuatro veces seguidas (se reintenta a los 10 s, 30 s y 90 s). `reclamar_trabajo()`, en la migración `trabajo`, lo reserva con `FOR UPDATE SKIP LOCKED`, así dos llamadas a la vez nunca ejecutan el mismo. Para un tipo nuevo, se añade su función en `src/trabajos/manejadores.ts`.
+
+**Trabajo `ANALISIS`** (`src/trabajos/analisis.ts`): una fase por cada paso (Google Maps, web, Instagram, colores y ficha con IA). Pasa el análisis a `EN_CURSO`, marca cada paso con su resultado y, al acabar el quinto, deja el análisis en `COMPLETADO` (o `PARCIAL` si se omitió alguno) y el alta en `PENDIENTE_CONFIRMAR`. De momento los cinco pasos se omiten: los pasos 1 a 4 llegan con SOCIETY-68 y el 5 con SOCIETY-69.
 
 **Activarlo en Supabase** (una vez, después de `npm run db:migrar`): en SQL Editor, guarda en Vault la URL de la API y el secreto, y ejecuta [prisma/sql/activar-trabajos.sql](prisma/sql/activar-trabajos.sql). Crea el aviso al insertar y el barrido de cada minuto. No es una migración porque `pg_net`, `pg_cron` y Vault solo existen en Supabase.
 

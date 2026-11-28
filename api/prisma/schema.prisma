@@ -48,6 +48,7 @@ model restaurante {
   creado_en              DateTime       @default(now()) @db.Timestamptz(6)
   actualizado_en         DateTime       @updatedAt @db.Timestamptz(6)
   canales                canal[]
+  analisis               analisis[]
 }
 
 // Dónde está el local en internet: su web, su Instagram, su teléfono...
@@ -62,6 +63,38 @@ model canal {
   editado         Boolean     @default(false) // si el usuario lo cambió, el análisis no lo pisa
 
   @@unique([restaurante_id, tipo, valor])
+}
+
+// Un análisis del local (S03). Lo crea POST /restaurantes/{id}/analisis y lo
+// va rellenando el trabajo ANALISIS, un paso por fase.
+model analisis {
+  id             String          @id @default(uuid()) @db.Uuid
+  restaurante_id String          @db.Uuid
+  restaurante    restaurante     @relation(fields: [restaurante_id], references: [id], onDelete: Cascade)
+  estado         String          @default("EN_COLA") // EN_COLA · EN_CURSO · COMPLETADO · PARCIAL · ERROR · CANCELADO
+  trabajo_id     String?         @unique @db.Uuid // el trabajo ANALISIS que lo ejecuta
+  iniciado_en    DateTime?       @db.Timestamptz(6)
+  terminado_en   DateTime?       @db.Timestamptz(6)
+  creado_en      DateTime        @default(now()) @db.Timestamptz(6)
+  actualizado_en DateTime        @updatedAt @db.Timestamptz(6)
+  pasos          paso_analisis[]
+
+  @@index([restaurante_id, estado])
+}
+
+// Los 5 pasos de un análisis, con sus tiempos (para el tiempo restante, D-19)
+model paso_analisis {
+  id           String    @id @default(uuid()) @db.Uuid
+  analisis_id  String    @db.Uuid
+  analisis     analisis  @relation(fields: [analisis_id], references: [id], onDelete: Cascade)
+  orden        Int // 1 a 5
+  fuente       String // GOOGLE_MAPS · WEB · INSTAGRAM · COLORES · FICHA_IA
+  estado       String    @default("PENDIENTE") // PENDIENTE · EN_CURSO · HECHO · OMITIDO · ERROR
+  detalle      String? // lo que ve el usuario, por ejemplo «312 reseñas en Google»
+  iniciado_en  DateTime? @db.Timestamptz(6)
+  terminado_en DateTime? @db.Timestamptz(6)
+
+  @@unique([analisis_id, orden])
 }
 
 // Cola de trabajos largos (D-28, D-36). La API inserta una fila y el worker

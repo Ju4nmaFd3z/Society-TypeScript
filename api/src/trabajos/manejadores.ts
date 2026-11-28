@@ -1,4 +1,5 @@
 import type { Prisma, trabajo } from '../generated/prisma/client.js';
+import { analisis } from './analisis.js';
 
 // Lo que devuelve cada fase: o el trabajo ha terminado, o queda otra fase.
 // esperarSegundos sirve para fases que esperan a algo, como el webhook de Higgsfield.
@@ -29,8 +30,9 @@ async function prueba(t: trabajo): Promise<ResultadoFase> {
     return { terminado: false };
 }
 
-// Cada tipo de trabajo con su función. ANALISIS (SOCIETY-60), PLAN_PIEZA...
+// Cada tipo de trabajo con su función. PLAN_PIEZA, IMAGEN_DIAPOSITIVA...
 // se irán añadiendo aquí en sus tareas.
 export const manejadores: Record<string, Manejador> = {
     PRUEBA: prueba,
+    ANALISIS: analisis,
 };
