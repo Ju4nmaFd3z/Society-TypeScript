@@ -34,6 +34,4 @@ Commits, ramas y estilo de documentación siguen la [guía de estilo](https://gi
 
 Copyright (C) 2026 Juanma Fernández, Víctor Pagola y Pablo Jiménez.
 
-Este repositorio se publica con la licencia [GNU AGPL v3.0](LICENSE) (`AGPL-3.0-only`). Si ofreces una versión modificada de la API o del panel como servicio en red, tienes que publicar su código con la misma licencia. Ver la decisión [0009](https://github.com/Ju4nmaFd3z/Society/blob/main/docs/decisiones/0009-licencia-de-los-repositorios.md).
-
-El nombre Society, el logotipo y la mascota no entran en esta licencia.
+Todos los derechos reservados. El código se publica solo para consulta; no se puede copiar, modificar ni reutilizar sin autorización por escrito de los tres autores. Ver [LICENSE](LICENSE) y la decisión [0009](https://github.com/Ju4nmaFd3z/Society/blob/main/docs/decisiones/0009-licencia-de-los-repositorios.md).

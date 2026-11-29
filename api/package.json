@@ -2,7 +2,7 @@
   "name": "society-api",
   "version": "0.1.0",
   "private": true,
-  "license": "AGPL-3.0-only",
+  "license": "UNLICENSED",
   "description": "API de SOCIETY: Express + TypeScript (rutas → controladores → servicios), desplegada en Vercel",
   "type": "module",
   "engines": {
