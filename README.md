@@ -32,4 +32,6 @@ Commits, ramas y estilo de documentación siguen la [guía de estilo](https://gi
 
 ## Licencia
 
-Pendiente de definir. Hasta entonces, todos los derechos reservados.
+Copyright (C) 2026 Juanma Fernández, Víctor Pagola y Pablo Jiménez.
+
+Todos los derechos reservados. El código se publica solo para consulta; no se puede copiar, modificar ni reutilizar sin autorización por escrito de los tres autores. Ver [LICENSE](LICENSE) y la decisión [0009](https://github.com/Ju4nmaFd3z/Society/blob/main/docs/decisiones/0009-licencia-de-los-repositorios.md).
