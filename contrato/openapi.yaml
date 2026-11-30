@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Society API
-  version: 0.3.0
+  version: 0.3.1
   description: |
     API propia de Society. Los clientes (app Android y panel web) solo hablan con esta API.
     Este contrato documenta únicamente nuestras rutas `/api/v1/...`, no las de Google.
@@ -382,7 +382,10 @@ paths:
       summary: Cancelar el análisis
       description: |
         Modal M03 de S03. Marca CANCELADO el análisis y su trabajo; el worker lo comprueba
-        entre pasos. Devuelve el análisis ya cancelado.
+        entre pasos. El alta vuelve a `CREADO`. Devuelve el análisis ya cancelado.
+
+        Si el análisis ya había terminado, no cambia nada y lo devuelve tal cual (200):
+        pulsar dos veces «Cancelar» no da error.
       tags: [Analisis]
       security:
         - bearerAuth: []
@@ -655,7 +658,9 @@ components:
         tiempoRestanteSeg:
           type: integer
           minimum: 0
-          description: Estimación en segundos. Con 0, la pantalla muestra «Casi listo…».
+          description: |
+            Estimación en segundos. Con 0, la pantalla muestra «Casi listo…». Solo aparece
+            mientras el estado es `EN_COLA` o `EN_CURSO`.
         iniciadoEn:
           type: string
           format: date-time
