@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
-import { crearRestaurante, obtenerMiRestaurante } from '../services/restaurantes.services.js';
+import { crearRestaurante, obtenerMiRestaurante, obtenerResumenGoogle } from '../services/restaurantes.services.js';
 import { altaRestaurante } from '../validaciones/restaurantes.validaciones.js';
+import { leerIdRuta } from '../validaciones/comun.validaciones.js';
 import { ErrorApi } from '../utils/error-api.js';
 
 // GET /restaurantes/mio
@@ -23,4 +24,12 @@ export async function crear(req: Request, res: Response) {
 
     const local = await crearRestaurante(req.userId!, resultado.data);
     res.status(201).json(local);
+}
+
+// GET /restaurantes/{id}/resumen-google
+// Valoración y número de reseñas en vivo. {disponible: false} si el local es manual.
+export async function resumenGoogle(req: Request, res: Response) {
+    const id = leerIdRuta(req, 'No existe ese local');
+    const resumen = await obtenerResumenGoogle(req.userId!, id);
+    res.status(200).json(resumen);
 }
