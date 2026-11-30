@@ -210,3 +210,37 @@ export async function obtenerDetalleLugar(placeId: string): Promise<DetalleLugar
         googleMapsUri: g.googleMapsUri,
     };
 }
+
+// Valoración del local en Google (S04 y S05). Se pide en vivo y no se guarda:
+// las condiciones de Google no permiten almacenar valoraciones ni reseñas.
+export interface ResumenLugar {
+    valoracion?: number;
+    numResenas?: number;
+    googleMapsUri?: string;
+}
+
+// Solo los campos de la valoración: cuantos menos campos, más barata la llamada
+const CAMPOS_RESUMEN = ['rating', 'userRatingCount', 'googleMapsUri'].join(',');
+
+// Devuelve null si Google ya no reconoce ese local (por ejemplo, si cerró)
+export async function obtenerResumenLugar(placeId: string): Promise<ResumenLugar | null> {
+    const url = `${URL_BASE}/places/${encodeURIComponent(placeId)}?languageCode=es&regionCode=ES`;
+    const respuesta = await fetch(url, {
+        headers: {
+            'X-Goog-Api-Key': process.env.GOOGLE_PLACES_API_KEY!,
+            'X-Goog-FieldMask': CAMPOS_RESUMEN,
+        },
+    });
+
+    if (respuesta.status === 400 || respuesta.status === 404) {
+        return null;
+    }
+    await lanzarSiError(respuesta);
+
+    const g = await respuesta.json() as { rating?: number; userRatingCount?: number; googleMapsUri?: string };
+    return {
+        valoracion: g.rating,
+        numResenas: g.userRatingCount,
+        googleMapsUri: g.googleMapsUri,
+    };
+}
