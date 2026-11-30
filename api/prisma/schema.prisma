@@ -49,6 +49,26 @@ model restaurante {
   actualizado_en         DateTime       @updatedAt @db.Timestamptz(6)
   canales                canal[]
   analisis               analisis[]
+  ficha                  ficha_marca?
+}
+
+// La identidad del local (S04): cómo es y cómo habla. Una fila por local.
+// La crea el primer cambio del usuario (PATCH /restaurantes/{id}/ficha) o el
+// paso 5 del análisis (SOCIETY-69). El nombre está en restaurante y la web,
+// el teléfono y el Instagram en canal: aquí no se repiten.
+model ficha_marca {
+  id                String      @id @default(uuid()) @db.Uuid
+  restaurante_id    String      @unique @db.Uuid
+  restaurante       restaurante @relation(fields: [restaurante_id], references: [id], onDelete: Cascade)
+  descripcion_corta String?
+  tonos             String[]    @default([]) // de 1 a 5, por ejemplo Cercano, Tradicional
+  frase_ejemplo     String?
+  colores           Json        @default("[]") // [{nombre, hex, origen, editado}], hasta 6
+  tipografias       Json        @default("[]") // [{rol, familia, coincidencia, origen}]
+  origen_por_campo  Json        @default("{}") // {nombre: "USUARIO", tonos: "IA"...}: GOOGLE · WEB · IA · USUARIO
+  version           Int         @default(1) // +1 en cada cambio; evita que dos cambios se pisen (409)
+  creado_en         DateTime    @default(now()) @db.Timestamptz(6)
+  actualizado_en    DateTime    @updatedAt @db.Timestamptz(6)
 }
 
 // Dónde está el local en internet: su web, su Instagram, su teléfono...
