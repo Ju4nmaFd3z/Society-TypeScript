@@ -36,10 +36,11 @@ export async function analisis(t: trabajo): Promise<ResultadoFase> {
     const fuente = PASOS_ANALISIS[t.fase];
     const paso = { analisis_id_orden: { analisis_id: analisisId, orden } };
 
-    // Al empezar el primer paso, el análisis pasa a EN_CURSO
+    // Al empezar el primer paso, el análisis pasa a EN_CURSO.
+    // Solo si sigue EN_COLA: si lo acaban de cancelar, no se pisa el CANCELADO.
     if (t.fase === 0) {
-        await prisma.analisis.update({
-            where: { id: analisisId },
+        await prisma.analisis.updateMany({
+            where: { id: analisisId, estado: 'EN_COLA' },
             data: { estado: 'EN_CURSO', iniciado_en: new Date() },
         });
     }
@@ -67,19 +68,25 @@ export async function analisis(t: trabajo): Promise<ResultadoFase> {
         where: { analisis_id: analisisId, estado: 'HECHO' },
     });
 
-    await prisma.$transaction([
-        prisma.analisis.update({
-            where: { id: analisisId },
+    await prisma.$transaction(async (tx) => {
+        // Solo si sigue EN_CURSO: si el usuario lo canceló durante este último
+        // paso (SOCIETY-70), se respeta el CANCELADO y el alta no avanza
+        const cerrado = await tx.analisis.updateMany({
+            where: { id: analisisId, estado: 'EN_CURSO' },
             data: {
                 estado: hechos === PASOS_ANALISIS.length ? 'COMPLETADO' : 'PARCIAL',
                 terminado_en: new Date(),
             },
-        }),
-        prisma.restaurante.update({
+        });
+        if (cerrado.count === 0) {
+            return;
+        }
+
+        await tx.restaurante.update({
             where: { id: actual.restaurante_id },
             data: { alta_estado: 'PENDIENTE_CONFIRMAR' },
-        }),
-    ]);
+        });
+    });
 
     return { terminado: true };
 }
