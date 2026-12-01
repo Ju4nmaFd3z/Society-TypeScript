@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Society API
-  version: 0.3.1
+  version: 0.4.0
   description: |
     API propia de Society. Los clientes (app Android y panel web) solo hablan con esta API.
     Este contrato documenta únicamente nuestras rutas `/api/v1/...`, no las de Google.
@@ -18,6 +18,8 @@ tags:
     description: Alta del local y consulta del local del usuario.
   - name: Analisis
     description: Análisis del local (operación larga, se consulta cada 3 s).
+  - name: Ficha
+    description: Ficha del local (S04) y su valoración en Google.
 
 paths:
   /places/search:
@@ -403,6 +405,103 @@ paths:
         '404':
           $ref: '#/components/responses/Error404'
 
+  /restaurantes/{id}/ficha:
+    get:
+      operationId: obtenerFicha
+      summary: Ver la ficha del local
+      description: |
+        S04 y S07. Junta el nombre del local, sus canales y la identidad (`ficha_marca`).
+        Cada campo lleva su origen en `origenPorCampo` y cada canal el suyo. Si todavía
+        no hay ficha guardada, los campos llegan vacíos y `version` es 0.
+      tags: [Ficha]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdRuta'
+      responses:
+        '200':
+          description: La ficha del local.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ficha'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+    patch:
+      operationId: cambiarFicha
+      summary: Cambiar campos de la ficha o confirmarla
+      description: |
+        M04 de S04: se envían la `version` que tenía la pantalla y solo los campos que
+        cambian. Cada campo cambiado pasa a origen `USUARIO` y la versión sube en 1.
+        Si la versión no coincide con la guardada, 409 `CONFLICTO`: otro cambio llegó antes.
+
+        «Todo correcto, seguir» envía `{version, confirmada: true}`: exige el nombre y al
+        menos un tono (si no, 400) y deja el alta en `COMPLETADA`. Solo confirmar no sube
+        la versión. Devuelve la ficha como ha quedado.
+      tags: [Ficha]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdRuta'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CambioFichaPeticion'
+      responses:
+        '200':
+          description: Ficha guardada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ficha'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          description: |
+            `CONFLICTO`: la `version` no es la guardada (otro cambio llegó antes; hay que
+            volver a cargar la ficha), o se intenta confirmar antes de que termine el análisis.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /restaurantes/{id}/resumen-google:
+    get:
+      operationId: obtenerResumenGoogle
+      summary: Valoración del local en Google, en vivo
+      description: |
+        S04 y S05. Se pide a Google en cada llamada y no se guarda. Si el local se dio
+        de alta a mano (o Google ya no lo reconoce), `{disponible: false}` y la pantalla
+        avisa de que no hay valoración ni reseñas.
+      tags: [Ficha]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdRuta'
+      responses:
+        '200':
+          description: Valoración y número de reseñas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumenGoogle'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -686,6 +785,148 @@ components:
           type: string
           example: 312 reseñas en Google
 
+    Origen:
+      type: string
+      description: De dónde sale un dato. En pantalla, `USUARIO` se muestra como «Tú».
+      enum: [GOOGLE, WEB, INSTAGRAM, IA, USUARIO]
+
+    Ficha:
+      type: object
+      required: [nombre, tonos, colores, tipografias, canales, origenPorCampo, version, origenAlta, altaEstado]
+      properties:
+        nombre:
+          type: string
+        descripcionCorta:
+          type: string
+        tonos:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+          example: [Cercano, Tradicional, Apetitoso]
+        fraseEjemplo:
+          type: string
+        colores:
+          type: array
+          maxItems: 6
+          items:
+            type: object
+            required: [hex, origen]
+            properties:
+              nombre:
+                type: string
+              hex:
+                type: string
+                example: '#E3A72F'
+              origen:
+                $ref: '#/components/schemas/Origen'
+              editado:
+                type: boolean
+        tipografias:
+          type: array
+          items:
+            type: object
+            required: [rol, familia, origen]
+            properties:
+              rol:
+                type: string
+                example: TITULOS
+              familia:
+                type: string
+              coincidencia:
+                type: number
+                minimum: 0
+                maximum: 1
+              origen:
+                $ref: '#/components/schemas/Origen'
+        canales:
+          type: array
+          description: Web, teléfono, Instagram... con su origen.
+          items:
+            type: object
+            required: [tipo, valor, origen]
+            properties:
+              tipo:
+                type: string
+                enum: [WEB, INSTAGRAM, TIKTOK, WHATSAPP, TELEFONO]
+              valor:
+                type: string
+              origen:
+                $ref: '#/components/schemas/Origen'
+        origenPorCampo:
+          type: object
+          description: |
+            Origen de cada campo de la ficha (`nombre`, `descripcionCorta`, `tonos`,
+            `fraseEjemplo`, `colores`, `tipografias`). `nombre` siempre está.
+          additionalProperties:
+            $ref: '#/components/schemas/Origen'
+          example: { nombre: GOOGLE, tonos: USUARIO, descripcionCorta: IA }
+        version:
+          type: integer
+          minimum: 0
+          description: Se devuelve tal cual en el PATCH. 0 si todavía no hay ficha guardada.
+        origenAlta:
+          type: string
+          enum: [GOOGLE, MANUAL]
+        altaEstado:
+          $ref: '#/components/schemas/AltaEstado'
+
+    CambioFichaPeticion:
+      type: object
+      description: |
+        `version` y al menos un campo más. Solo se envían los campos que cambian.
+        Un campo desconocido da 400.
+      required: [version]
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 0
+        nombre:
+          type: string
+          minLength: 2
+          maxLength: 80
+        descripcionCorta:
+          type: string
+          minLength: 1
+          maxLength: 200
+        tonos:
+          type: array
+          minItems: 1
+          maxItems: 5
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 30
+        fraseEjemplo:
+          type: string
+          minLength: 1
+          maxLength: 200
+        confirmada:
+          type: boolean
+          enum: [true]
+          description: «Todo correcto, seguir». Exige el nombre y al menos un tono.
+
+    ResumenGoogle:
+      type: object
+      required: [disponible]
+      properties:
+        disponible:
+          type: boolean
+          description: '`false` si el local no tiene ficha de Google (alta a mano).'
+        valoracion:
+          type: number
+          minimum: 1
+          maximum: 5
+          example: 4.6
+        numResenas:
+          type: integer
+          example: 312
+        googleMapsUri:
+          type: string
+          description: Enlace a la ficha en Google Maps, para la atribución.
+
     Error:
       type: object
       required: [error]
@@ -699,7 +940,7 @@ components:
               description: |
                 Código común de error. Android y la web lo traducen a su error interno.
                 Códigos de estas rutas: `VALIDACION`, `SESION_CADUCADA`,
-                `CREDENCIALES_INCORRECTAS`, `NO_ENCONTRADO`, `DUPLICADO`,
+                `CREDENCIALES_INCORRECTAS`, `NO_ENCONTRADO`, `DUPLICADO`, `CONFLICTO`,
                 `LIMITE_ALCANZADO`, `PROVEEDOR_NO_DISPONIBLE` e `INTERNO`.
             message:
               type: string

@@ -1,6 +1,6 @@
 import { prisma } from '../db/prisma.js';
 import { ErrorApi } from '../utils/error-api.js';
-import { obtenerDetalleLugar } from './places.services.js';
+import { obtenerDetalleLugar, obtenerResumenLugar, type ResumenLugar } from './places.services.js';
 import { ESTADOS_EN_CURSO } from './analisis.services.js';
 import type { AltaGoogle, AltaManual, AltaRestaurante } from '../validaciones/restaurantes.validaciones.js';
 
@@ -156,4 +156,27 @@ async function crearAMano(userId: string, datos: AltaManual) {
 // P2002 es el código de Prisma para «ya existe un registro con ese valor único»
 function esDuplicado(e: unknown): boolean {
     return typeof e === 'object' && e !== null && 'code' in e && e.code === 'P2002';
+}
+
+// Lo que devuelve GET /restaurantes/{id}/resumen-google (ResumenGoogle en el contrato).
+// disponible es false si el local se dio de alta a mano: sin ficha de Google
+// no hay valoración, y S04 lo avisa.
+export type ResumenGoogle = { disponible: false } | ({ disponible: true } & ResumenLugar);
+
+// GET /restaurantes/{id}/resumen-google: valoración y número de reseñas en vivo
+export async function obtenerResumenGoogle(userId: string, restauranteId: string): Promise<ResumenGoogle> {
+    const local = await prisma.restaurante.findFirst({
+        where: { id: restauranteId, owner_id: userId },
+        select: { google_place_id: true },
+    });
+    if (!local) {
+        throw new ErrorApi(404, 'NO_ENCONTRADO', 'No existe ese local');
+    }
+
+    if (!local.google_place_id) {
+        return { disponible: false };
+    }
+
+    const resumen = await obtenerResumenLugar(local.google_place_id);
+    return resumen ? { disponible: true, ...resumen } : { disponible: false };
 }
