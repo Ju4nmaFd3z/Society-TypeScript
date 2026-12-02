@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { SesionSimuladaService } from '../../../core/sesion/sesion.service';
+import { SesionService } from '../../../core/sesion/sesion.service';
 import { BuscarComponent } from './buscar.component';
 
 // Ocho locales en Málaga: llenan una página de 6 y dejan 2 para «Ver más»
@@ -87,7 +87,6 @@ describe('BuscarComponent', () => {
   }));
 
   it('al elegir una tarjeta pide la casilla y luego va al análisis', fakeAsync(() => {
-    TestBed.inject(SesionSimuladaService).registrar('nuevo@ejemplo.es');
     const navegar = spyOn(TestBed.inject(Router), 'navigateByUrl');
     buscar('boquerón');
 
@@ -105,7 +104,7 @@ describe('BuscarComponent', () => {
   }));
 
   it('si el local ya está dado de alta lo avisa', fakeAsync(() => {
-    TestBed.inject(SesionSimuladaService).iniciarSesion('local@ejemplo.es');
+    TestBed.inject(SesionService).completarAlta();
     buscar('boquerón');
 
     botonCon('Bar El Boquerón Dorado').click();

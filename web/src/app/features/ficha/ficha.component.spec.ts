@@ -78,7 +78,6 @@ describe('FichaComponent', () => {
 
   it('edita el nombre, lo marca como tuyo, confirma y va al resumen', fakeAsync(() => {
     const sesion = TestBed.inject(SesionService);
-    sesion.registrar('nuevo@ejemplo.es');
     const navegar = spyOn(TestBed.inject(Router), 'navigateByUrl');
     responder();
 

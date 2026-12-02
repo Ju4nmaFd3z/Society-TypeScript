@@ -1,9 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { API_URL } from '../api/api.connfig';
+import { API_URL } from '../api/api.config';
 
 const CLAVE = 'society.token';
+
+// Versión de los términos que acepta el usuario al crear la cuenta (la misma que Android)
+const TERMINOS_VERSION = '1.0';
 
 @Injectable({
   providedIn: 'root',
@@ -29,9 +32,10 @@ export class SesionService {
     return this.altaCompletada() ? '/resumen' : '/alta/buscar'
   }
 
-  // Iniciar sesión y registro de una nueva cuenta
-  async registrar(email: string, contrasena:string): Promise<void> {
-    await this.autenticar('acceso', {email, contrasena});
+  // Iniciar sesión y registro de una nueva cuenta.
+  // Si la API responde con error (401, 409...), lanzan un HttpErrorResponse.
+  async registrar(email: string, contrasena: string): Promise<void> {
+    await this.autenticar('registro', { email, contrasena, terminosVersion: TERMINOS_VERSION });
   }
   async iniciarSesion(email: string, contrasena: string): Promise<void> {
     await this.autenticar('acceso', { email, contrasena });
