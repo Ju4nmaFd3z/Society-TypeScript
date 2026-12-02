@@ -1,13 +1,16 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { SesionSimuladaService } from './sesion-simulada.service';
+import { SesionService } from './sesion.service';
 
 // Solo deja pasar a quien NO ha iniciado sesión (pantalla de acceso)
-export const sinSesion: CanActivateFn = () => {
-  const sesion = inject(SesionSimuladaService);
+export const sinSesion: CanActivateFn = async () => {
+  const sesion = inject(SesionService);
   const router = inject(Router);
-
-  if (!sesion.haySesion()) {
+  if (!sesion.haySesion()) return true;
+  try {
+    await sesion.cargarAlta();
+  } catch {
+    sesion.cerrarSesion(); // token caducado o inválido
     return true;
   }
   return router.parseUrl(sesion.rutaDeInicio());
@@ -15,7 +18,7 @@ export const sinSesion: CanActivateFn = () => {
 
 // Solo deja pasar a quien ha iniciado sesión
 export const conSesion: CanActivateFn = () => {
-  const sesion = inject(SesionSimuladaService);
+  const sesion = inject(SesionService);
   const router = inject(Router);
 
   if (sesion.haySesion()) {
@@ -25,12 +28,14 @@ export const conSesion: CanActivateFn = () => {
 };
 
 // Solo deja pasar a quien ya ha dado de alta su local
-export const altaCompletada: CanActivateFn = () => {
-  const sesion = inject(SesionSimuladaService);
+export const altaCompletada: CanActivateFn = async () => {
+  const sesion = inject(SesionService);
   const router = inject(Router);
-
-  if (sesion.altaCompletada()) {
-    return true;
+  try {
+    await sesion.cargarAlta();
+  } catch {
+    sesion.cerrarSesion();
+    return router.parseUrl('/acceso');
   }
-  return router.parseUrl('/alta/buscar');
+  return sesion.altaCompletada() ? true : router.parseUrl('/alta/buscar');
 };

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { SesionSimuladaService } from '../../../core/sesion/sesion-simulada.service';
+import { SesionService } from '../../../core/sesion/sesion.service';
 import { AltaSimuladaService } from '../alta-simulada.service';
 import { ManualComponent } from './manual.component';
 
@@ -52,7 +52,6 @@ describe('ManualComponent', () => {
   });
 
   it('recorta los espacios, guarda el Instagram sin @ y en minúsculas y va al análisis', fakeAsync(() => {
-    TestBed.inject(SesionSimuladaService).registrar('nuevo@ejemplo.es');
     const crear = spyOn(TestBed.inject(AltaSimuladaService), 'crear').and.callThrough();
     const navegar = spyOn(TestBed.inject(Router), 'navigateByUrl');
     const fixture = TestBed.createComponent(ManualComponent);
@@ -78,7 +77,7 @@ describe('ManualComponent', () => {
   }));
 
   it('si la cuenta ya tiene local avisa con «Ya tienes un local»', fakeAsync(() => {
-    TestBed.inject(SesionSimuladaService).iniciarSesion('local@ejemplo.es');
+    TestBed.inject(SesionService).completarAlta();
     const fixture = TestBed.createComponent(ManualComponent);
     const manual = fixture.componentInstance;
 

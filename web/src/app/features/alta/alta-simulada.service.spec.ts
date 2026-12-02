@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { SesionSimuladaService } from '../../core/sesion/sesion-simulada.service';
+import { SesionService } from '../../core/sesion/sesion.service';
 import { AltaSimuladaService, BusquedaRespuesta, ResultadoAlta } from './alta-simulada.service';
 
 // Ocho locales en Málaga y uno en Sevilla, para probar el filtro y las páginas de 6
@@ -66,8 +66,7 @@ describe('AltaSimuladaService', () => {
   }
 
   it('crea el local una vez y el segundo alta es duplicado, sin marcar el alta como completada', fakeAsync(() => {
-    const sesion = TestBed.inject(SesionSimuladaService);
-    sesion.registrar('nuevo@ejemplo.es');
+    const sesion = TestBed.inject(SesionService);
 
     expect(crear()?.tipo).toBe('creado');
     expect(crear()).toEqual({ tipo: 'duplicado' });
@@ -75,7 +74,7 @@ describe('AltaSimuladaService', () => {
   }));
 
   it('con el alta ya completada es duplicado', fakeAsync(() => {
-    TestBed.inject(SesionSimuladaService).iniciarSesion('local@ejemplo.es');
+    TestBed.inject(SesionService).completarAlta();
     expect(crear()).toEqual({ tipo: 'duplicado' });
   }));
 });

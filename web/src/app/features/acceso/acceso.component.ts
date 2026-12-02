@@ -1,14 +1,15 @@
 import { Component } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { SesionSimuladaService } from '../../core/sesion/sesion-simulada.service';
+import { SesionService } from '../../core/sesion/sesion.service';
 import { BotonComponent } from '../../shared/ui/boton/boton.component';
 import { CampoCristalComponent } from '../../shared/ui/campo-cristal/campo-cristal.component';
 import { CasillaComponent } from '../../shared/ui/casilla/casilla.component';
 import { ChipComponent } from '../../shared/ui/chip/chip.component';
 import { TarjetaCristalComponent } from '../../shared/ui/tarjeta-cristal/tarjeta-cristal.component';
+import { HttpErrorResponse } from '@angular/common/http';
 
-// S01A · Acceso: crear cuenta o iniciar sesión (con la sesión simulada)
+// S01A · Acceso: crear cuenta o iniciar sesión (con la API real)
 @Component({
   selector: 'app-acceso',
   imports: [
@@ -34,7 +35,7 @@ export class AccesoComponent {
   });
 
   constructor(
-    private sesion: SesionSimuladaService,
+    private sesion: SesionService,
     private router: Router,
   ) {}
 
@@ -70,7 +71,7 @@ export class AccesoComponent {
     return '';
   }
 
-  enviar(): void {
+  async enviar(): Promise<void> {
     this.intentado = true;
     this.mensajeError = '';
 
@@ -78,22 +79,27 @@ export class AccesoComponent {
       return;
     }
 
-    // La contraseña no se usa: la sesión simulada no la comprueba ni la guarda
+    // Control de correo y contrasena. Si el correo ya tiene cuenta, se cambia a modo «entrar» y se enseña un mensaje de error.
     const correo = this.formulario.controls.correo.value ?? '';
+    const contrasena = this.formulario.controls.contrasena.value ?? '';
 
+    try {
     if (this.modo === 'crear') {
-      if (!this.sesion.registrar(correo)) {
-        this.cambiarModo('entrar');
-        this.mensajeError = 'Ese correo ya tiene una cuenta. Inicia sesión.';
-        return;
-      }
+      await this.sesion.registrar(correo, contrasena);
     } else {
-      if (!this.sesion.iniciarSesion(correo)) {
-        this.mensajeError = 'El correo o la contraseña no son correctos.';
-        return;
-      }
+      await this.sesion.iniciarSesion(correo, contrasena);
     }
-
     this.router.navigateByUrl(this.sesion.rutaDeInicio());
+  } catch (e) {
+    const codigo = (e as HttpErrorResponse).error?.error?.code;
+    if (codigo === 'DUPLICADO') {
+      this.cambiarModo('entrar');
+      this.mensajeError = 'Ese correo ya tiene una cuenta. Inicia sesión.';
+    } else if (codigo === 'CREDENCIALES_INCORRECTAS') {
+      this.mensajeError = 'El correo o la contraseña no son correctos.';
+    } else {
+      this.mensajeError = 'No se pudo conectar. Inténtalo de nuevo.';
+    }
+  }
   }
 }
