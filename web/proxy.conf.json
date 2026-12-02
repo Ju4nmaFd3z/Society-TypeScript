@@ -1,0 +1,7 @@
+{ "/api": 
+    { 
+        "target": "https://society-api-xi.vercel.app", 
+        "secure": false,
+        "changeOrigin": true
+    } 
+}

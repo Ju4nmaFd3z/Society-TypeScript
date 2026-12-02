@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { SesionSimuladaService } from '../../core/sesion/sesion-simulada.service';
+import { SesionSimuladaService } from '../../core/sesion/sesion.service';
 import { AccesoComponent } from './acceso.component';
 
 describe('AccesoComponent', () => {

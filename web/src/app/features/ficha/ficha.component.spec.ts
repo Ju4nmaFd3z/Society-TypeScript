@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { SesionSimuladaService } from '../../core/sesion/sesion-simulada.service';
+import { SesionService } from '../../core/sesion/sesion.service';
 import { Ficha } from './ficha-simulada.service';
 import { FichaComponent } from './ficha.component';
 
@@ -77,7 +77,7 @@ describe('FichaComponent', () => {
   }));
 
   it('edita el nombre, lo marca como tuyo, confirma y va al resumen', fakeAsync(() => {
-    const sesion = TestBed.inject(SesionSimuladaService);
+    const sesion = TestBed.inject(SesionService);
     sesion.registrar('nuevo@ejemplo.es');
     const navegar = spyOn(TestBed.inject(Router), 'navigateByUrl');
     responder();

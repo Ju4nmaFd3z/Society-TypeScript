@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, delay, map, timer } from 'rxjs';
-import { SesionSimuladaService } from '../../core/sesion/sesion-simulada.service';
+import { SesionService } from '../../core/sesion/sesion.service';
 
 export interface LugarRespuesta {
   placeId: string;
@@ -58,7 +58,7 @@ export class AltaSimuladaService {
 
   constructor(
     private http: HttpClient,
-    private sesion: SesionSimuladaService,
+    private sesion: SesionService,
   ) {}
 
   // Filtra por nombre o dirección sin distinguir mayúsculas; el pageToken es la posición del primer resultado

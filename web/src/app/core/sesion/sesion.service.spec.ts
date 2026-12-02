@@ -1,11 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { SesionSimuladaService } from './sesion-simulada.service';
+import { SesionService } from './sesion.service';
 
 describe('SesionSimuladaService', () => {
-  let sesion: SesionSimuladaService;
+  let sesion: SesionService;
 
   beforeEach(() => {
-    sesion = TestBed.inject(SesionSimuladaService);
+    sesion = TestBed.inject(SesionService);
   });
 
   it('la cuenta de ejemplo entra con el alta hecha y va al resumen', () => {

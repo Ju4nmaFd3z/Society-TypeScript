@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { SesionSimuladaService } from '../../core/sesion/sesion-simulada.service';
+import { SesionSimuladaService } from '../../core/sesion/sesion.service';
 import { AltaSimuladaService, BusquedaRespuesta, ResultadoAlta } from './alta-simulada.service';
 
 // Ocho locales en Málaga y uno en Sevilla, para probar el filtro y las páginas de 6

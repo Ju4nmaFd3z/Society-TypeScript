@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { SesionSimuladaService } from '../../core/sesion/sesion-simulada.service';
+import { SesionService } from '../../core/sesion/sesion.service';
 import { BotonComponent } from '../../shared/ui/boton/boton.component';
 import { CampoCristalComponent } from '../../shared/ui/campo-cristal/campo-cristal.component';
 import { CasillaComponent } from '../../shared/ui/casilla/casilla.component';
@@ -34,7 +34,7 @@ export class AccesoComponent {
   });
 
   constructor(
-    private sesion: SesionSimuladaService,
+    private sesion: SesionService,
     private router: Router,
   ) {}
 
@@ -78,17 +78,18 @@ export class AccesoComponent {
       return;
     }
 
-    // La contraseña no se usa: la sesión simulada no la comprueba ni la guarda
+    // Control de correo y contrasena. Si el correo ya tiene cuenta, se cambia a modo «entrar» y se enseña un mensaje de error.
     const correo = this.formulario.controls.correo.value ?? '';
+    const contrasena = this.formulario.controls.contrasena.value ?? '';
 
     if (this.modo === 'crear') {
-      if (!this.sesion.registrar(correo)) {
+      if (!this.sesion.registrar(correo, contrasena)) {
         this.cambiarModo('entrar');
         this.mensajeError = 'Ese correo ya tiene una cuenta. Inicia sesión.';
         return;
       }
     } else {
-      if (!this.sesion.iniciarSesion(correo)) {
+      if (!this.sesion.iniciarSesion(correo, contrasena)) {
         this.mensajeError = 'El correo o la contraseña no son correctos.';
         return;
       }

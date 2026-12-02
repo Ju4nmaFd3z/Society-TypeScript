@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { SesionSimuladaService } from '../../../core/sesion/sesion-simulada.service';
+import { SesionSimuladaService } from '../../../core/sesion/sesion.service';
 import { BuscarComponent } from './buscar.component';
 
 // Ocho locales en Málaga: llenan una página de 6 y dejan 2 para «Ver más»

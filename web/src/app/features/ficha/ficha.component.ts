@@ -2,7 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { PercentPipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { SesionSimuladaService } from '../../core/sesion/sesion-simulada.service';
+import { SesionService } from '../../core/sesion/sesion.service';
 import { BotonComponent } from '../../shared/ui/boton/boton.component';
 import { EstadoCargandoComponent } from '../../shared/ui/estado-cargando/estado-cargando.component';
 import { EstadoErrorComponent } from '../../shared/ui/estado-error/estado-error.component';
@@ -49,7 +49,7 @@ export class FichaComponent implements OnInit {
 
   constructor(
     private fichas: FichaSimuladaService,
-    private sesion: SesionSimuladaService,
+    private sesion: SesionService,
     private router: Router,
   ) {}
 

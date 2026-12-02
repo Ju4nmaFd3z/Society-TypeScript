@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { SesionSimuladaService } from '../../../core/sesion/sesion-simulada.service';
+import { SesionSimuladaService } from '../../../core/sesion/sesion.service';
 import { AltaSimuladaService } from '../alta-simulada.service';
 import { ManualComponent } from './manual.component';
 
