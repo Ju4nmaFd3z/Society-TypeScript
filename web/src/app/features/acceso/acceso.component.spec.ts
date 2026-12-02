@@ -1,7 +1,8 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { errorInterceptor } from '../../core/api/error.interceptor';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { AccesoComponent } from './acceso.component';
 
@@ -16,7 +17,7 @@ describe('AccesoComponent', () => {
     localStorage.clear();
     // Router con una ruta que lo acepta todo, para que la navegación no falle
     TestBed.configureTestingModule({
-      providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(withInterceptors([errorInterceptor])), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
     navegar = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
