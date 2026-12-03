@@ -9,6 +9,9 @@ const MS_MAXIMOS = 10_000;
 const BYTES_MAXIMOS = 2 * 1024 * 1024;
 const NOMBRE_ROBOT = 'SocietyBot';
 
+// La web (o un archivo suyo) pesa más del límite: reintentar no sirve de nada
+export class WebDemasiadoPesada extends Error {}
+
 // IPs de redes privadas, locales o reservadas
 const IP_PRIVADA = /^(0\.|10\.|127\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1?$|::ffff:|f[cd]|fe80)/i;
 
@@ -52,9 +55,9 @@ export async function descargar(texto: string): Promise<{ url: string; tipo: str
         let bytes = 0;
         for await (const trozo of respuesta.body ?? []) {
             bytes += trozo.length;
+            // Al lanzar el error, el for await cierra la descarga por nosotros
             if (bytes > BYTES_MAXIMOS) {
-                await respuesta.body?.cancel();
-                throw new Error('El archivo pesa más de 2 MB');
+                throw new WebDemasiadoPesada('El archivo pesa más de 2 MB');
             }
             trozos.push(Buffer.from(trozo));
         }

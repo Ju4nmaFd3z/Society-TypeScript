@@ -1,11 +1,11 @@
 import * as cheerio from 'cheerio';
 import { prisma } from '../../db/prisma.js';
-import { descargar, robotsPermite } from '../../utils/web-segura.js';
+import { WebDemasiadoPesada, descargar, robotsPermite } from '../../utils/web-segura.js';
 import { guardarCanalSiFalta } from './canales.js';
 import type { ResultadoPaso } from './tipos.js';
 
 const MAX_TEXTO = 3000;
-const MAX_CSS = 3;
+const MAX_CSS = 5;
 
 // Enlaces que parecen una red social pero no son el perfil del local
 const NO_PERFIL = /\/(p|reel|reels|explore|accounts|share|sharer|intent|tag|stories|video)(\/|$)/i;
@@ -13,8 +13,12 @@ const NO_PERFIL = /\/(p|reel|reels|explore|accounts|share|sharer|intent|tag|stor
 // Las imágenes de compartir (Facebook, WhatsApp...) no son el logo
 const COMPARTIR = /share|compart|facebook|twitter|whatsapp|tripadvisor|sprite/i;
 
-// CSS que solo trae iconos o animaciones: gastan bytes y no dicen nada de la marca
-const CSS_IGNORADO = /font-?awesome|fontawesome|animate|icons?\b|bootstrap|material|swiper|slick|aos/i;
+// CSS que no dice nada de la marca: iconos, animaciones, librerías, plugins de WordPress,
+// normalizadores y rejillas. Gastan bytes y sus colores no son los del local.
+const CSS_IGNORADO = /font-?awesome|fontello|animate|icons?|bootstrap|material|swiper|slick|aos|normalize|reset|grid|\/plugins\/|wp-includes|wp-admin|gutenberg|cookie|gdpr/i;
+
+// Los CSS del propio diseño de la web suelen llamarse así: se leen primero
+const CSS_PRINCIPAL = /style|theme|main|app|global|custom|brand|color/i;
 
 // Usuario de Instagram o TikTok a partir de un enlace, o undefined si no es un perfil
 function perfilDe(enlace: URL, dominio: 'instagram.com' | 'tiktok.com'): string | undefined {
@@ -56,7 +60,15 @@ export async function pasoWeb(restauranteId: string): Promise<ResultadoPaso> {
         return { estado: 'OMITIDO', detalle: 'La web no permite que la lean (robots.txt)' };
     }
 
-    const pagina = await descargar(canal.valor);
+    let pagina: Awaited<ReturnType<typeof descargar>>;
+    try {
+        pagina = await descargar(canal.valor);
+    } catch (error) {
+        if (error instanceof WebDemasiadoPesada) {
+            return { estado: 'OMITIDO', detalle: 'La web pesa más de 2 MB y no se puede leer' };
+        }
+        throw error;
+    }
     if (pagina.estado >= 500) {
         throw new Error(`La web respondió ${pagina.estado}`);
     }
@@ -108,7 +120,8 @@ export async function pasoWeb(restauranteId: string): Promise<ResultadoPaso> {
 
     // CSS de la propia web (sin librerías de iconos) y fuentes de Google Fonts
     const hojas = $('link[rel="stylesheet"]').map((_, el) => absoluta($(el).attr('href'))).get().filter(Boolean) as string[];
-    const css = hojas.filter((h) => !h.includes('fonts.googleapis.com') && !CSS_IGNORADO.test(h)).slice(0, MAX_CSS);
+    const propias = hojas.filter((h) => !h.includes('fonts.googleapis.com') && !CSS_IGNORADO.test(h));
+    const css = [...propias.filter((h) => CSS_PRINCIPAL.test(h)), ...propias.filter((h) => !CSS_PRINCIPAL.test(h))].slice(0, MAX_CSS);
     const fuentes = hojas
         .filter((h) => h.includes('fonts.googleapis.com'))
         .flatMap((h) => new URL(h).searchParams.getAll('family'))
