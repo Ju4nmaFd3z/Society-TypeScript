@@ -9,7 +9,7 @@ export interface LugarRespuesta {
   direccion?: string;
   valoracion?: number;
   numResenas?: number;
-  fotos?: { name: string; atribuciones: string[] }[];
+  fotos?: { name: string; atribuciones: { nombre: string; uri?: string }[] }[];
 }
 
 export interface BusquedaRespuesta {

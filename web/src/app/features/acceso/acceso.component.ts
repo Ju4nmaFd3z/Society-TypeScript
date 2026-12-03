@@ -7,7 +7,7 @@ import { CampoCristalComponent } from '../../shared/ui/campo-cristal/campo-crist
 import { CasillaComponent } from '../../shared/ui/casilla/casilla.component';
 import { ChipComponent } from '../../shared/ui/chip/chip.component';
 import { TarjetaCristalComponent } from '../../shared/ui/tarjeta-cristal/tarjeta-cristal.component';
-import { HttpErrorResponse } from '@angular/common/http';
+import { ErrorSociety } from '../../core/api/error-society';
 
 // S01A · Acceso: crear cuenta o iniciar sesión (con la API real)
 @Component({
@@ -91,7 +91,7 @@ export class AccesoComponent {
     }
     this.router.navigateByUrl(this.sesion.rutaDeInicio());
   } catch (e) {
-    const codigo = (e as HttpErrorResponse).error?.error?.code;
+    const codigo = e instanceof ErrorSociety ? e.code : undefined;
     if (codigo === 'DUPLICADO') {
       this.cambiarModo('entrar');
       this.mensajeError = 'Ese correo ya tiene una cuenta. Inicia sesión.';
