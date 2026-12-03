@@ -50,6 +50,7 @@ model restaurante {
   canales                canal[]
   analisis               analisis[]
   ficha                  ficha_marca?
+  oportunidades          oportunidad[]
 }
 
 // La identidad del local (S04): cómo es y cómo habla. Una fila por local.
@@ -98,6 +99,7 @@ model analisis {
   creado_en      DateTime        @default(now()) @db.Timestamptz(6)
   actualizado_en DateTime        @updatedAt @db.Timestamptz(6)
   pasos          paso_analisis[]
+  oportunidades  oportunidad[]
 
   @@index([restaurante_id, estado])
 }
@@ -134,4 +136,48 @@ model trabajo {
   actualizado_en      DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
 
   @@index([estado, ejecutar_despues_de])
+}
+
+// Propuesta de campaña del análisis, con las señales que la justifican y su confianza
+model oportunidad {
+  id               String      @id @default(uuid()) @db.Uuid
+  restaurante_id   String      @db.Uuid
+  restaurante      restaurante @relation(fields: [restaurante_id], references: [id], onDelete: Cascade)
+  analisis_id      String?     @db.Uuid
+  analisis         analisis?   @relation(fields: [analisis_id], references: [id], onDelete: SetNull)
+  titulo           String
+  categoria        String // PRODUCTO · EXPERIENCIA · NOVEDAD · PARTICIPACION · EVENTO · FIDELIZACION
+  motivo           String
+  confianza        String // OBSERVADO · ESTIMADO · HIPOTESIS
+  senales          Json // [{texto, fuente, periodo?}], al menos una
+  falta_confirmar  String[]    @default([])
+  objetivo         String?
+  periodo          String?
+  piezas_sugeridas Json        @default("[]") // [{formato CARRUSEL · HISTORIA, idea, tipo}]
+  estado           String      @default("NUEVA") // NUEVA · GUARDADA · DESCARTADA · CONVERTIDA
+  creado_en        DateTime    @default(now()) @db.Timestamptz(6)
+  actualizado_en   DateTime    @updatedAt @db.Timestamptz(6)
+
+  @@index([restaurante_id, estado])
+}
+
+// Una fila por llamada a una IA; sin el texto de las reseñas, que Google no deja guardar
+model trabajo_generacion {
+  id                 String   @id @default(uuid()) @db.Uuid
+  trabajo_id         String?  @db.Uuid // sin relación, como analisis.trabajo_id
+  restaurante_id     String   @db.Uuid
+  proveedor          String // GEMINI · HIGGSFIELD
+  modelo             String
+  proposito          String // FICHA_IA · PLAN_PIEZA · IMAGEN_DIAPOSITIVA
+  prompt             String // instrucciones y resumen de la entrada
+  valida             Boolean // si la respuesta pasó la validación
+  error              String?
+  tokens_entrada     Int?
+  tokens_salida      Int?
+  request_id_remoto  String?
+  coste_estimado_usd Decimal? @db.Decimal(10, 4)
+  duracion_ms        Int?
+  creado_en          DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([restaurante_id, creado_en])
 }
