@@ -1,0 +1,162 @@
+import { parse, walk, generate } from 'css-tree';
+import { prisma } from '../../db/prisma.js';
+import type { Prisma } from '../../generated/prisma/client.js';
+import { descargar } from '../../utils/web-segura.js';
+import type { ResultadoPaso } from './tipos.js';
+
+const MAX_COLORES = 6;
+
+// Puntos de cada color según dónde aparece
+const PUNTOS_VARIABLE = 10; // --primary-color, --brand...
+const PUNTOS_DESTACADO = 3; // botones, cabeceras...
+const PUNTOS_NORMAL = 1;
+
+const SELECTOR_DESTACADO = /button|btn|header|nav|hero|banner|cta/i;
+const PROPIEDADES_COLOR = ['color', 'background', 'background-color', 'border-color', 'border'];
+const FUENTE_GENERICA = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-[a-z-]+|inherit|initial|unset|-apple-system|blinkmacsystemfont|segoe ui|roboto|arial|helvetica|helvetica neue|times new roman|georgia|verdana|tahoma)$/i;
+
+interface DatosWeb {
+    css?: string[];
+    fuentes?: string[];
+}
+
+// Saca los colores de un valor CSS (#abc, #aabbcc o rgb()) como #AABBCC
+function coloresDe(valor: string): string[] {
+    const hex = [...valor.matchAll(/#([0-9a-f]{3,8})\b/gi)].flatMap((m) => {
+        const h = m[1];
+        if (h.length === 3 || h.length === 4) {
+            return [`#${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}`.toUpperCase()];
+        }
+        return h.length === 6 || h.length === 8 ? [`#${h.slice(0, 6)}`.toUpperCase()] : [];
+    });
+    const rgb = [...valor.matchAll(/rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})/gi)].map(
+        (m) => '#' + [m[1], m[2], m[3]].map((n) => Math.min(255, Number(n)).toString(16).padStart(2, '0')).join('').toUpperCase(),
+    );
+    return [...hex, ...rgb];
+}
+
+// Blancos, negros y grises no son el color de la marca
+function esGris(hex: string): boolean {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    return Math.max(r, g, b) - Math.min(r, g, b) < 20;
+}
+
+// Primera tipografía del valor de font-family que no sea genérica ni una variable
+function familiaDe(valor: string): string | undefined {
+    return valor
+        .split(',')
+        .map((f) => f.replace(/["']/g, '').replace(/!important/i, '').trim())
+        .find((f) => f && !f.startsWith('var(') && !FUENTE_GENERICA.test(f));
+}
+
+// Lee el CSS y devuelve los colores con más puntos y las letras de títulos y texto
+export function analizarCss(css: string) {
+    const puntos = new Map<string, number>();
+    const sumar = (hex: string, n: number) => puntos.set(hex, (puntos.get(hex) ?? 0) + n);
+    let titulos: string | undefined;
+    let texto: string | undefined;
+
+    // parseValue: false deja los valores como texto, que es lo que necesitamos
+    const ast = parse(css, { parseValue: false, onParseError: () => {} });
+    walk(ast, {
+        visit: 'Rule',
+        enter(regla) {
+            const selector = generate(regla.prelude);
+            const destacado = SELECTOR_DESTACADO.test(selector);
+
+            regla.block.children.forEach((nodo) => {
+                if (nodo.type !== 'Declaration') return;
+                const valor = generate(nodo.value);
+
+                if (nodo.property.startsWith('--')) {
+                    coloresDe(valor).forEach((c) => sumar(c, PUNTOS_VARIABLE));
+                } else if (PROPIEDADES_COLOR.includes(nodo.property)) {
+                    coloresDe(valor).forEach((c) => sumar(c, destacado ? PUNTOS_DESTACADO : PUNTOS_NORMAL));
+                } else if (nodo.property === 'font-family') {
+                    const familia = familiaDe(valor);
+                    if (/(^|[\s,>])h[1-3]\b/i.test(selector)) titulos ??= familia;
+                    if (/(^|[\s,>])(body|html|p)\b/i.test(selector)) texto ??= familia;
+                }
+            });
+        },
+    });
+
+    const colores = [...puntos.entries()]
+        .filter(([hex]) => !esGris(hex))
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, MAX_COLORES)
+        .map(([hex]) => ({ hex, origen: 'WEB', editado: false }));
+
+    return { colores, titulos, texto };
+}
+
+// Paso 4: colores y letras a partir del CSS de la web (lo que dejó el paso 2).
+// Cada color suma puntos según dónde aparece y se guardan los 6 con más puntos.
+export async function pasoColores(analisisId: string, restauranteId: string): Promise<ResultadoPaso> {
+    const pasoWeb = await prisma.paso_analisis.findUnique({
+        where: { analisis_id_orden: { analisis_id: analisisId, orden: 2 } },
+        select: { datos: true },
+    });
+    const web = (pasoWeb?.datos ?? {}) as DatosWeb;
+    const hojas = web.css ?? [];
+
+    if (hojas.length === 0) {
+        return { estado: 'OMITIDO', detalle: 'La web no tiene estilos que leer' };
+    }
+
+    // Se descargan los CSS y se juntan en uno solo. Si uno falla, se sigue con los demás.
+    let css = '';
+    for (const hoja of hojas) {
+        try {
+            const r = await descargar(hoja);
+            css += r.estado === 200 ? `\n${r.cuerpo.toString('utf-8')}` : '';
+        } catch {
+            // esa hoja no se pudo leer
+        }
+    }
+
+    const { colores, titulos: tituloCss, texto: textoCss } = analizarCss(css);
+
+    // Si el CSS no dice la letra, se usan las de Google Fonts que cargaba la web
+    const fuentes = web.fuentes ?? [];
+    const titulos = tituloCss ?? fuentes[0];
+    const texto = textoCss ?? fuentes[1] ?? fuentes[0];
+    const tipografias = [
+        titulos && { rol: 'TITULOS', familia: titulos, origen: 'WEB' },
+        texto && { rol: 'TEXTO', familia: texto, origen: 'WEB' },
+    ].filter(Boolean) as Prisma.InputJsonObject[];
+
+    if (colores.length === 0 && tipografias.length === 0) {
+        return { estado: 'OMITIDO', detalle: 'No se encontraron colores ni letras en la web' };
+    }
+
+    await guardarEnFicha(restauranteId, colores, tipografias);
+
+    return {
+        estado: 'HECHO',
+        detalle: `${colores.length} colores y ${tipografias.length} letras de la web`,
+        datos: { colores, tipografias },
+    };
+}
+
+// Guarda en la ficha lo encontrado, salvo lo que el usuario ya haya cambiado
+async function guardarEnFicha(restauranteId: string, colores: Prisma.InputJsonObject[], tipografias: Prisma.InputJsonObject[]) {
+    const ficha = await prisma.ficha_marca.findUnique({ where: { restaurante_id: restauranteId } });
+    const origenes = (ficha?.origen_por_campo ?? {}) as Record<string, string>;
+
+    const cambios: Prisma.ficha_marcaUpdateInput = {};
+    if (colores.length > 0 && origenes.colores !== 'USUARIO') {
+        cambios.colores = colores;
+        origenes.colores = 'WEB';
+    }
+    if (tipografias.length > 0 && origenes.tipografias !== 'USUARIO') {
+        cambios.tipografias = tipografias;
+        origenes.tipografias = 'WEB';
+    }
+
+    await prisma.ficha_marca.upsert({
+        where: { restaurante_id: restauranteId },
+        create: { restaurante_id: restauranteId, ...cambios, origen_por_campo: origenes } as Prisma.ficha_marcaUncheckedCreateInput,
+        update: { ...cambios, origen_por_campo: origenes },
+    });
+}
