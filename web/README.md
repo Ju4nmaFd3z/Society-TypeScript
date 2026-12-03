@@ -53,11 +53,16 @@ Las rutas están en `src/app/app.routes.ts` y todas son lazy. Salvo `/acceso`, l
 | `/resumen`, `/crear/idea\|estetica\|fotos`, `/contenido`, `/contenido/:id`, `/contenido/:id/publicar`, `/oportunidades`, `/oportunidades/:id`, `/calendario` | Con sesión y el alta del local completada (`altaCompletada`) |
 | `/catalogo` | Cualquiera |
 
-Los guards (`core/sesion/guards.ts`) usan `SesionSimuladaService`, que es **provisional**: no hay API de autenticación todavía.
+La sesión la lleva `SesionService` (`core/sesion/sesion.service.ts`), con la API real:
 
-- No recibe ni guarda la contraseña.
-- La sesión solo existe en memoria: al recargar la página se pierde.
-- `local@ejemplo.es` (con cualquier contraseña de 8 caracteres o más) entra con el alta completada y va a `/resumen`. Un correo nuevo crea una cuenta con el alta pendiente y va a `/alta/buscar`. Un correo desconocido da «credenciales incorrectas».
+- `/acceso` crea la cuenta o inicia sesión con `AuthApi` (`POST /auth/registro` y `POST /auth/acceso`) y guarda el token en `localStorage` (clave `society.token`). La sesión sigue al recargar la página.
+- `authInterceptor` (`core/api/auth.interceptor.ts`) añade `Authorization: Bearer <token>` a cada petición.
+- `errorInterceptor` (`core/api/error.interceptor.ts`) convierte los errores de la API en `ErrorSociety`, con su `code` (`CREDENCIALES_INCORRECTAS`, `DUPLICADO`, `SIN_RED`…).
+- Los guards (`core/sesion/guards.ts`) preguntan a `GET /restaurantes/mio` (`RestauranteApi`) si el alta está completada. Si el token ha caducado, cierran la sesión y vuelven a `/acceso`.
+
+Los tipos de la API salen del contrato (`core/api/contrato.d.ts`). Si cambia `contrato/openapi.yaml`, se regeneran con `npm run tipos`.
+
+En local, `npm start` arranca con `proxy.conf.json`, que reenvía `/api` a la API desplegada en Vercel.
 
 ## Tests
 
