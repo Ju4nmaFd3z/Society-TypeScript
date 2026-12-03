@@ -3,14 +3,11 @@ import { isIP } from 'node:net';
 import robotsParser from 'robots-parser';
 
 // Leer la web de un local sin riesgos: solo direcciones públicas,
-// máximo 10 s y 2 MB por descarga, y respetando robots.txt.
+// máximo 10 s y 2 MB por descarga (si pesa más, se lee el principio) y respetando robots.txt.
 
 const MS_MAXIMOS = 10_000;
 const BYTES_MAXIMOS = 2 * 1024 * 1024;
 const NOMBRE_ROBOT = 'SocietyBot';
-
-// La web (o un archivo suyo) pesa más del límite: reintentar no sirve de nada
-export class WebDemasiadoPesada extends Error {}
 
 // IPs de redes privadas, locales o reservadas
 const IP_PRIVADA = /^(0\.|10\.|127\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1?$|::ffff:|f[cd]|fe80)/i;
@@ -33,7 +30,15 @@ async function validarUrl(texto: string): Promise<URL> {
 
 // GET con límite de tiempo y de peso. Las redirecciones se siguen a mano
 // (hasta 3) para validar también cada destino.
-export async function descargar(texto: string): Promise<{ url: string; tipo: string; estado: number; cuerpo: Buffer }> {
+export interface Descarga {
+    url: string;
+    tipo: string;
+    estado: number;
+    cuerpo: Buffer;
+    truncado: boolean; // true si pesaba más de 2 MB y solo se ha leído el principio
+}
+
+export async function descargar(texto: string): Promise<Descarga> {
     let actual = texto;
 
     for (let i = 0; i < 4; i++) {
@@ -50,22 +55,26 @@ export async function descargar(texto: string): Promise<{ url: string; tipo: str
             continue;
         }
 
-        // Se lee por trozos y se corta al pasar de 2 MB
+        // Se lee por trozos. Al llegar a 2 MB se deja de leer y nos quedamos con el
+        // principio, que es donde está lo útil (el <head>). El break cierra la descarga.
         const trozos: Buffer[] = [];
         let bytes = 0;
+        let truncado = false;
         for await (const trozo of respuesta.body ?? []) {
+            const faltan = BYTES_MAXIMOS - bytes;
+            trozos.push(Buffer.from(trozo).subarray(0, faltan));
             bytes += trozo.length;
-            // Al lanzar el error, el for await cierra la descarga por nosotros
             if (bytes > BYTES_MAXIMOS) {
-                throw new WebDemasiadoPesada('El archivo pesa más de 2 MB');
+                truncado = true;
+                break;
             }
-            trozos.push(Buffer.from(trozo));
         }
         return {
             url: url.toString(),
             tipo: respuesta.headers.get('content-type') ?? '',
             estado: respuesta.status,
             cuerpo: Buffer.concat(trozos),
+            truncado,
         };
     }
     throw new Error('Demasiadas redirecciones');

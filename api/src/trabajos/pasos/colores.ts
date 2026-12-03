@@ -11,12 +11,19 @@ const PUNTOS_VARIABLE = 10; // --primary-color, --brand...
 const PUNTOS_DESTACADO = 3; // botones, cabeceras...
 const PUNTOS_NORMAL = 1;
 
+// Colores de ejemplo que WordPress y sus paneles ponen en casi todas las webs: no son de la marca
+const COLORES_WORDPRESS = new Set([
+    '#FF6900', '#FCB900', '#7BDCB5', '#00D084', '#8ED1FC', '#0693E3', '#ABB8C3', '#EB144C', '#F78DA7', '#9B51E0', '#CF2E2E',
+    '#46B450', '#DC3232', '#2271B1', '#007CBA', '#006BA1', '#005A87', '#00A0D2',
+]);
+
 const SELECTOR_DESTACADO = /button|btn|header|nav|hero|banner|cta/i;
 const PROPIEDADES_COLOR = ['color', 'background', 'background-color', 'border-color', 'border'];
 const FUENTE_GENERICA = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-[a-z-]+|inherit|initial|unset|-apple-system|blinkmacsystemfont|segoe ui|roboto|arial|helvetica|helvetica neue|times new roman|georgia|verdana|tahoma)$/i;
 
 interface DatosWeb {
     css?: string[];
+    estilos?: string; // los <style> de la propia página
     fuentes?: string[];
 }
 
@@ -68,6 +75,10 @@ export function analizarCss(css: string) {
                 if (nodo.type !== 'Declaration') return;
                 const valor = generate(nodo.value);
 
+                // Las variables --wp-* son los colores de ejemplo de WordPress, no los del local
+                if (nodo.property.startsWith('--wp-')) {
+                    return;
+                }
                 if (nodo.property.startsWith('--')) {
                     coloresDe(valor).forEach((c) => sumar(c, PUNTOS_VARIABLE));
                 } else if (PROPIEDADES_COLOR.includes(nodo.property)) {
@@ -82,12 +93,12 @@ export function analizarCss(css: string) {
     });
 
     const colores = [...puntos.entries()]
-        .filter(([hex]) => !esGris(hex))
+        .filter(([hex]) => !esGris(hex) && !COLORES_WORDPRESS.has(hex))
         .sort((a, b) => b[1] - a[1])
         .slice(0, MAX_COLORES)
         .map(([hex]) => ({ hex, origen: 'WEB', editado: false }));
 
-    return { colores, titulos, texto };
+    return { colores, titulos, texto, hayColoresGrises: puntos.size > 0 };
 }
 
 // Paso 4: colores y letras a partir del CSS de la web (lo que dejó el paso 2).
@@ -100,12 +111,13 @@ export async function pasoColores(analisisId: string, restauranteId: string): Pr
     const web = (pasoWeb?.datos ?? {}) as DatosWeb;
     const hojas = web.css ?? [];
 
-    if (hojas.length === 0) {
+    if (hojas.length === 0 && !web.estilos) {
         return { estado: 'OMITIDO', detalle: 'La web no tiene estilos que leer' };
     }
 
-    // Se descargan los CSS y se juntan en uno solo. Si uno falla, se sigue con los demás.
-    let css = '';
+    // Se descargan los CSS y se juntan en uno solo (con los <style> de la página).
+    // Si uno falla, se sigue con los demás.
+    let css = web.estilos ?? '';
     for (const hoja of hojas) {
         try {
             const r = await descargar(hoja);
@@ -115,7 +127,7 @@ export async function pasoColores(analisisId: string, restauranteId: string): Pr
         }
     }
 
-    const { colores, titulos: tituloCss, texto: textoCss } = analizarCss(css);
+    const { colores, titulos: tituloCss, texto: textoCss, hayColoresGrises } = analizarCss(css);
 
     // Si el CSS no dice la letra, se usan las de Google Fonts que cargaba la web
     const fuentes = web.fuentes ?? [];
@@ -126,15 +138,18 @@ export async function pasoColores(analisisId: string, restauranteId: string): Pr
         texto && { rol: 'TEXTO', familia: texto, origen: 'WEB' },
     ].filter(Boolean) as Prisma.InputJsonObject[];
 
+    // Sin colores de marca: o la web es en blanco y negro, o el CSS no decía ninguno
+    const sinColores = hayColoresGrises ? 'Web en blanco y negro, sin colores de marca' : 'No se encontraron colores en la web';
+
     if (colores.length === 0 && tipografias.length === 0) {
-        return { estado: 'OMITIDO', detalle: 'No se encontraron colores ni letras en la web' };
+        return { estado: 'OMITIDO', detalle: sinColores };
     }
 
     await guardarEnFicha(restauranteId, colores, tipografias);
 
     return {
         estado: 'HECHO',
-        detalle: `${colores.length} colores y ${tipografias.length} letras de la web`,
+        detalle: colores.length > 0 ? `${colores.length} colores y ${tipografias.length} letras de la web` : `${sinColores}; ${tipografias.length} letras`,
         datos: { colores, tipografias },
     };
 }
