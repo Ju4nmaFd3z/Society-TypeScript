@@ -1,6 +1,7 @@
 import { prisma } from '../db/prisma.js';
 import type { trabajo } from '../generated/prisma/client.js';
 import type { ResultadoFase } from './manejadores.js';
+import { ejecutarFichaIa } from './paso-ficha-ia.js';
 
 // Los 5 pasos del análisis, en el orden del contrato (PasoAnalisis.fuente).
 // El trabajo hace una fase por paso: la fase 0 es el paso 1, y así.
@@ -8,14 +9,29 @@ export const PASOS_ANALISIS = ['GOOGLE_MAPS', 'WEB', 'INSTAGRAM', 'COLORES', 'FI
 
 // Cómo queda un paso al terminar
 interface ResultadoPaso {
-    estado: 'HECHO' | 'OMITIDO';
+    estado: 'HECHO' | 'OMITIDO' | 'ERROR';
     detalle?: string;
 }
 
-// Lo que hace cada paso. Todavía ninguno está programado: los pasos 1 a 4
-// llegan con SOCIETY-68 y el 5 con SOCIETY-69. Hasta entonces se omiten.
-async function ejecutarPaso(_fuente: string, _analisisId: string): Promise<ResultadoPaso> {
-    return { estado: 'OMITIDO', detalle: 'Pendiente de programar' };
+// Con 3 fallos previos (ESPERAS_REINTENTO en trabajos.services.ts) el worker ya no reintenta
+const ULTIMO_INTENTO = 3;
+
+// Lo que hace cada paso. De momento solo está programado el de la ficha con IA
+async function ejecutarPaso(t: trabajo, fuente: string, analisisId: string, restauranteId: string): Promise<ResultadoPaso> {
+    if (fuente !== 'FICHA_IA') {
+        return { estado: 'OMITIDO', detalle: 'Pendiente de programar' };
+    }
+
+    try {
+        return { estado: 'HECHO', detalle: await ejecutarFichaIa(t, analisisId, restauranteId) };
+    } catch (e) {
+        // En el último intento se cierra con ERROR para que el análisis acabe PARCIAL y no EN_CURSO
+        if (t.intentos < ULTIMO_INTENTO) {
+            throw e;
+        }
+        console.error(`Análisis ${analisisId}, paso FICHA_IA: ${e instanceof Error ? e.message : String(e)}`);
+        return { estado: 'ERROR', detalle: 'No se pudo crear la ficha con IA' };
+    }
 }
 
 // Trabajo ANALISIS: datos = {analisisId}. Cada fase ejecuta un paso.
@@ -50,7 +66,7 @@ export async function analisis(t: trabajo): Promise<ResultadoFase> {
         data: { estado: 'EN_CURSO', iniciado_en: new Date() },
     });
 
-    const resultado = await ejecutarPaso(fuente, analisisId);
+    const resultado = await ejecutarPaso(t, fuente, analisisId, actual.restaurante_id);
 
     await prisma.paso_analisis.update({
         where: paso,
