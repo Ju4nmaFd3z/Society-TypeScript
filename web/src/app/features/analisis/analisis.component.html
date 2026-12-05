@@ -1,0 +1,75 @@
+<section class="mx-auto flex w-full max-w-2xl flex-col gap-espacio-16">
+  <header>
+    <p class="text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">Tu ficha · Paso 3 de 6</p>
+    <h1 class="mt-espacio-6 font-display text-titulo-pantalla-24 text-tinta">Estudiando tu local</h1>
+  </header>
+
+  @if (store.hayError()) {
+    <app-estado-error (reintentar)="reintentarConsulta()" />
+  } @else if (!store.analisis()) {
+    <app-estado-cargando />
+  } @else {
+    @if (store.analisis()?.estado === 'ERROR' || store.analisis()?.estado === 'CANCELADO') {
+      <p class="text-cuerpo-intro-15 text-texto-secundario">
+        @if (store.analisis()?.estado === 'CANCELADO') {
+          Has cancelado el análisis. Esto es lo que habíamos leído de tu local:
+        } @else {
+          El análisis se ha detenido. Esto es lo que hemos conseguido de tu local:
+        }
+      </p>
+    } @else {
+      <div class="flex flex-col gap-espacio-8">
+        <div class="flex items-baseline justify-between">
+          <p class="text-cuerpo-destacado-13 text-tinta">{{ store.pasosTerminados() }} de {{ store.totalPasos() }}</p>
+          <p class="text-cuerpo-secundario-12-5 text-texto-secundario">{{ store.textoTiempo() }}</p>
+        </div>
+        <div class="h-2 w-full rounded-chip bg-tinta/10">
+          <div class="h-2 rounded-chip bg-amarillo transition-all" [style.width.%]="porcentaje()"></div>
+        </div>
+        <p class="text-cuerpo-secundario-12-5 text-texto-secundario">No salgas de la aplicación mientras tanto.</p>
+      </div>
+    }
+
+    <ul class="cristal-estandar rounded-tarjeta-y-campo flex flex-col gap-espacio-12 p-espacio-16">
+      @for (paso of pasosAMostrar(); track paso.orden) {
+        <li class="flex items-start gap-espacio-10">
+          <span class="mt-0.5 w-4 text-center text-cuerpo-destacado-13 text-tinta" aria-hidden="true">
+            @switch (paso.estado) {
+              @case ('HECHO') { ✓ }
+              @case ('OMITIDO') { – }
+              @case ('ERROR') { ! }
+              @case ('EN_CURSO') { <span class="inline-block size-2 animate-pulse rounded-full bg-amarillo"></span> }
+              @default { ○ }
+            }
+          </span>
+          <div>
+            <p class="text-cuerpo-destacado-13 text-tinta">{{ nombreDePaso[paso.fuente] }}</p>
+            @if (paso.detalle) {
+              <p class="text-cuerpo-secundario-12-5 text-texto-secundario">{{ paso.detalle }}</p>
+            }
+          </div>
+        </li>
+      } @empty {
+        <li class="text-cuerpo-secundario-12-5 text-texto-secundario">Todavía no habíamos leído nada.</li>
+      }
+    </ul>
+
+    @if (store.terminado()) {
+      @if (errorReanudar) {
+        <p class="text-cuerpo-secundario-12-5 text-alerta">No hemos podido reanudar el análisis. Inténtalo de nuevo.</p>
+      }
+      <app-boton [deshabilitado]="reanudando" (click)="reanudar()">Reanudar análisis</app-boton>
+    } @else if (confirmandoCancelar) {
+      <div class="cristal-estandar rounded-tarjeta-y-campo flex flex-col gap-espacio-8 p-espacio-16">
+        <p class="text-cuerpo-destacado-13 text-tinta">¿Cancelar el análisis?</p>
+        <p class="text-cuerpo-secundario-12-5 text-texto-secundario">Podrás reanudarlo cuando quieras.</p>
+        <div class="flex gap-espacio-8">
+          <app-boton (click)="confirmandoCancelar = false">Seguir esperando</app-boton>
+          <app-boton variante="secundario" (click)="cancelar()">Sí, cancelar</app-boton>
+        </div>
+      </div>
+    } @else {
+      <app-boton variante="secundario" (click)="confirmandoCancelar = true">Cancelar análisis</app-boton>
+    }
+  }
+</section>
