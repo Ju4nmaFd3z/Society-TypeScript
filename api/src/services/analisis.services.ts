@@ -1,4 +1,5 @@
 import { prisma } from '../db/prisma.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { ErrorApi } from '../utils/error-api.js';
 import { PASOS_ANALISIS } from '../trabajos/analisis.js';
 
@@ -61,9 +62,17 @@ async function buscarAnalisisDelUsuario(userId: string, analisisId: string) {
 function mediana(valores: number[]): number {
     const ordenados = [...valores].sort((a, b) => a - b);
     const mitad = Math.floor(ordenados.length / 2);
-    return ordenados.length % 2 === 1
-        ? ordenados[mitad]
-        : (ordenados[mitad - 1] + ordenados[mitad]) / 2;
+
+    const esImpar = ordenados.length % 2 === 1;
+    if (esImpar) {
+        return ordenados[mitad];
+    }
+    return (ordenados[mitad - 1] + ordenados[mitad]) / 2;
+}
+
+// Segundos entre el inicio y el final de un análisis
+function duracionEnSegundos(iniciadoEn: Date, terminadoEn: Date): number {
+    return (terminadoEn.getTime() - iniciadoEn.getTime()) / 1000;
 }
 
 // Segundos que le quedan a un análisis sin terminar (D-19).
@@ -82,13 +91,31 @@ async function calcularTiempoRestante(iniciadoEn: Date | null): Promise<number> 
         select: { iniciado_en: true, terminado_en: true },
     });
 
-    const duraciones = ultimos.map((a) => (a.terminado_en!.getTime() - a.iniciado_en!.getTime()) / 1000);
-    const total = duraciones.length > 0 ? mediana(duraciones) : SEGUNDOS_POR_DEFECTO;
+    // La consulta ya pide que tengan las dos fechas: por eso se pueden usar con «!»
+    const duraciones = ultimos.map((a) => duracionEnSegundos(a.iniciado_en!, a.terminado_en!));
 
-    // EN_COLA todavía no ha empezado: le queda el tiempo entero
-    const transcurrido = iniciadoEn ? (Date.now() - iniciadoEn.getTime()) / 1000 : 0;
+    let duracionEsperada = SEGUNDOS_POR_DEFECTO;
+    if (duraciones.length > 0) {
+        duracionEsperada = mediana(duraciones);
+    }
 
-    return Math.max(0, Math.round(total - transcurrido));
+    // EN_COLA todavía no ha empezado (no tiene iniciadoEn): le queda el tiempo entero
+    let transcurrido = 0;
+    if (iniciadoEn) {
+        transcurrido = duracionEnSegundos(iniciadoEn, new Date());
+    }
+
+    const restante = Math.round(duracionEsperada - transcurrido);
+    return Math.max(0, restante);
+}
+
+// Un paso tal como lo devuelve la API. El detalle solo va si tiene texto.
+function pasoARespuesta(p: { orden: number; fuente: string; estado: string; detalle: string | null }): PasoRespuesta {
+    const paso: PasoRespuesta = { orden: p.orden, fuente: p.fuente, estado: p.estado };
+    if (p.detalle) {
+        paso.detalle = p.detalle;
+    }
+    return paso;
 }
 
 // Convierte la fila de la base de datos (snake_case) en la respuesta del contrato (camelCase)
@@ -102,20 +129,19 @@ async function aRespuesta(a: {
     const respuesta: AnalisisRespuesta = {
         id: a.id,
         estado: a.estado,
-        pasos: a.pasos.map((p) => ({
-            orden: p.orden,
-            fuente: p.fuente,
-            estado: p.estado,
-            ...(p.detalle ? { detalle: p.detalle } : {}),
-        })),
+        pasos: a.pasos.map(pasoARespuesta),
     };
 
     // El tiempo restante solo tiene sentido mientras el análisis no ha terminado
     if (ESTADOS_EN_CURSO.includes(a.estado)) {
         respuesta.tiempoRestanteSeg = await calcularTiempoRestante(a.iniciado_en);
     }
-    if (a.iniciado_en) respuesta.iniciadoEn = a.iniciado_en.toISOString();
-    if (a.terminado_en) respuesta.terminadoEn = a.terminado_en.toISOString();
+    if (a.iniciado_en) {
+        respuesta.iniciadoEn = a.iniciado_en.toISOString();
+    }
+    if (a.terminado_en) {
+        respuesta.terminadoEn = a.terminado_en.toISOString();
+    }
 
     return respuesta;
 }
@@ -164,6 +190,15 @@ export async function cancelarAnalisis(userId: string, analisisId: string): Prom
     return aRespuesta(await buscarAnalisisDelUsuario(userId, analisisId));
 }
 
+// ¿El worker todavía tiene que hacer este trabajo (o lo está haciendo)?
+async function trabajoSigueEnCola(tx: Prisma.TransactionClient, trabajoId: string | null): Promise<boolean> {
+    if (!trabajoId) {
+        return false;
+    }
+    const trabajo = await tx.trabajo.findUnique({ where: { id: trabajoId }, select: { estado: true } });
+    return trabajo?.estado === 'PENDIENTE' || trabajo?.estado === 'EN_CURSO';
+}
+
 // POST /restaurantes/{id}/analisis: crea el análisis con sus 5 pasos y lo
 // encola para el worker. Devuelve el id del análisis.
 export async function lanzarAnalisis(userId: string, restauranteId: string): Promise<string> {
@@ -193,12 +228,8 @@ export async function lanzarAnalisis(userId: string, restauranteId: string): Pro
             select: { id: true, trabajo_id: true },
         });
         if (enCurso) {
-            const suTrabajo = enCurso.trabajo_id
-                ? await tx.trabajo.findUnique({ where: { id: enCurso.trabajo_id }, select: { estado: true } })
-                : null;
-
             // Su trabajo sigue en la cola: es el mismo análisis
-            if (suTrabajo && (suTrabajo.estado === 'PENDIENTE' || suTrabajo.estado === 'EN_CURSO')) {
+            if (await trabajoSigueEnCola(tx, enCurso.trabajo_id)) {
                 return enCurso.id;
             }
 

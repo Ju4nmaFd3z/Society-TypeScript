@@ -46,29 +46,55 @@ async function buscarLocalConFicha(userId: string, restauranteId: string) {
     return local;
 }
 
-// Convierte las filas de la base de datos en la respuesta del contrato
-function aRespuesta(local: Awaited<ReturnType<typeof buscarLocalConFicha>>): FichaRespuesta {
-    const f = local.ficha;
-    const origenes = (f?.origen_por_campo ?? {}) as Record<string, string>;
+type LocalConFicha = Awaited<ReturnType<typeof buscarLocalConFicha>>;
 
-    return {
+// El origen de cada campo, tal como está guardado (vacío si todavía no hay ficha)
+function origenesGuardados(ficha: { origen_por_campo: Prisma.JsonValue } | null): Record<string, string> {
+    if (!ficha) {
+        return {};
+    }
+    return { ...(ficha.origen_por_campo as Record<string, string>) };
+}
+
+// Si el usuario no ha cambiado el nombre, viene del alta: de Google, o lo escribió
+// él mismo en el alta a mano
+function origenDelNombre(local: LocalConFicha, origenes: Record<string, string>): string {
+    if (origenes.nombre) {
+        return origenes.nombre;
+    }
+    if (local.origen === 'GOOGLE') {
+        return 'GOOGLE';
+    }
+    return 'USUARIO';
+}
+
+// Convierte las filas de la base de datos en la respuesta del contrato.
+// Si todavía no hay ficha (el análisis no ha guardado nada), sale vacía y con versión 0.
+function aRespuesta(local: LocalConFicha): FichaRespuesta {
+    const ficha = local.ficha;
+    const origenes = origenesGuardados(ficha);
+    origenes.nombre = origenDelNombre(local, origenes);
+
+    const respuesta: FichaRespuesta = {
         nombre: local.nombre,
-        ...(f?.descripcion_corta ? { descripcionCorta: f.descripcion_corta } : {}),
-        tonos: f?.tonos ?? [],
-        ...(f?.frase_ejemplo ? { fraseEjemplo: f.frase_ejemplo } : {}),
-        colores: f?.colores ?? [],
-        tipografias: f?.tipografias ?? [],
+        tonos: ficha?.tonos ?? [],
+        colores: ficha?.colores ?? [],
+        tipografias: ficha?.tipografias ?? [],
         canales: local.canales.map((c) => ({ tipo: c.tipo, valor: c.valor, origen: c.fuente })),
-        origenPorCampo: {
-            ...origenes,
-            // Si el usuario no lo ha cambiado, el nombre viene del alta:
-            // de Google, o lo escribió él mismo en el alta a mano
-            nombre: origenes.nombre ?? (local.origen === 'GOOGLE' ? 'GOOGLE' : 'USUARIO'),
-        },
-        version: f?.version ?? 0,
+        origenPorCampo: origenes,
+        version: ficha?.version ?? 0,
         origenAlta: local.origen,
         altaEstado: local.alta_estado,
     };
+
+    // El contrato no admite null: los campos sin texto no se envían
+    if (ficha?.descripcion_corta) {
+        respuesta.descripcionCorta = ficha.descripcion_corta;
+    }
+    if (ficha?.frase_ejemplo) {
+        respuesta.fraseEjemplo = ficha.frase_ejemplo;
+    }
+    return respuesta;
 }
 
 // GET /restaurantes/{id}/ficha
@@ -97,7 +123,10 @@ export async function cambiarFicha(userId: string, restauranteId: string, cambio
 
         const actual = await tx.restaurante.findUniqueOrThrow({
             where: { id },
-            select: { nombre: true, alta_estado: true, ficha: { select: { tonos: true, version: true, origen_por_campo: true } } },
+            select: {
+                alta_estado: true,
+                ficha: { select: { tonos: true, version: true, origen_por_campo: true } },
+            },
         });
 
         // Bloqueo optimista: la pantalla dice qué versión tenía. Si no es la
@@ -120,7 +149,7 @@ export async function cambiarFicha(userId: string, restauranteId: string, cambio
         }
 
         // Los campos que cambian pasan a origen USUARIO («Tú» en la pantalla)
-        const origenes = { ...((actual.ficha?.origen_por_campo ?? {}) as Record<string, string>) };
+        const origenes = origenesGuardados(actual.ficha);
         const datos: Prisma.ficha_marcaUpdateInput = {};
         if (cambio.nombre !== undefined) {
             origenes.nombre = 'USUARIO';
@@ -157,14 +186,15 @@ export async function cambiarFicha(userId: string, restauranteId: string, cambio
         }
 
         // El nombre está en restaurante; y confirmar termina el alta
-        if (cambio.nombre !== undefined || cambio.confirmada) {
-            await tx.restaurante.update({
-                where: { id },
-                data: {
-                    ...(cambio.nombre !== undefined ? { nombre: cambio.nombre } : {}),
-                    ...(cambio.confirmada ? { alta_estado: 'COMPLETADA' } : {}),
-                },
-            });
+        const datosDelLocal: Prisma.restauranteUpdateInput = {};
+        if (cambio.nombre !== undefined) {
+            datosDelLocal.nombre = cambio.nombre;
+        }
+        if (cambio.confirmada) {
+            datosDelLocal.alta_estado = 'COMPLETADA';
+        }
+        if (Object.keys(datosDelLocal).length > 0) {
+            await tx.restaurante.update({ where: { id }, data: datosDelLocal });
         }
     });
 

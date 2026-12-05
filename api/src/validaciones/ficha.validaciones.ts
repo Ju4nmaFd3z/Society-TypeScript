@@ -34,10 +34,7 @@ export const cambioFicha = z.object({
     // Un campo que no existe (por ejemplo, una errata) es un error, no se ignora.
     // El mensaje de zod ya dice cuál es: «Unrecognized key: "tono"»
     .strict()
-    .refine(
-        (c) => c.nombre !== undefined || c.descripcionCorta !== undefined || c.tonos !== undefined
-            || c.fraseEjemplo !== undefined || c.confirmada !== undefined,
-        'No hay nada que cambiar',
-    );
+    // Además de la versión tiene que venir algo: un campo que cambie o confirmada
+    .refine((cambio) => Object.keys(cambio).length > 1, 'No hay nada que cambiar');
 
 export type CambioFicha = z.infer<typeof cambioFicha>;

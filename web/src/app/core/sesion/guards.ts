@@ -6,7 +6,10 @@ import { SesionService } from './sesion.service';
 export const sinSesion: CanActivateFn = async () => {
   const sesion = inject(SesionService);
   const router = inject(Router);
-  if (!sesion.haySesion()) return true;
+  if (!sesion.haySesion()) {
+    return true;
+  }
+  // Hay sesión guardada: se comprueba que sigue valiendo y se lleva a su pantalla de inicio
   try {
     await sesion.cargarAlta();
   } catch {
@@ -37,5 +40,8 @@ export const altaCompletada: CanActivateFn = async () => {
     sesion.cerrarSesion();
     return router.parseUrl('/acceso');
   }
-  return sesion.altaCompletada() ? true : router.parseUrl('/alta/buscar');
+  if (sesion.altaCompletada()) {
+    return true;
+  }
+  return router.parseUrl('/alta/buscar');
 };

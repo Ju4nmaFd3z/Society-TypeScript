@@ -47,7 +47,7 @@ describe('AccesoComponent', () => {
     acceso.formulario.setValue({ correo: 'local@ejemplo.es', contrasena: '12345678', terminos: false });
     const envio = acceso.enviar();
 
-    http.expectOne('/api/v1/auth/acceso').flush({ accessToken: 'token-de-prueba' });
+    http.expectOne('/api/v1/auth/acceso').flush({ accessToken: 'token-de-prueba', refreshToken: 'refresco-de-prueba', expiraEn: 3600 });
     await pasar();
     http.expectOne('/api/v1/restaurantes/mio').flush({ altaEstado: 'COMPLETADA' });
     await envio;
