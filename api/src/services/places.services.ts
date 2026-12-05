@@ -237,10 +237,10 @@ export async function obtenerResumenLugar(placeId: string): Promise<ResumenLugar
     }
     await lanzarSiError(respuesta);
 
-    const g = await respuesta.json() as { rating?: number; userRatingCount?: number; googleMapsUri?: string };
+    const lugar = await respuesta.json() as { rating?: number; userRatingCount?: number; googleMapsUri?: string };
     return {
-        valoracion: g.rating,
-        numResenas: g.userRatingCount,
-        googleMapsUri: g.googleMapsUri,
+        valoracion: lugar.rating,
+        numResenas: lugar.userRatingCount,
+        googleMapsUri: lugar.googleMapsUri,
     };
 }

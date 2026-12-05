@@ -177,6 +177,10 @@ export async function obtenerResumenGoogle(userId: string, restauranteId: string
         return { disponible: false };
     }
 
+    // null: Google ya no reconoce el local (por ejemplo, porque cerró)
     const resumen = await obtenerResumenLugar(local.google_place_id);
-    return resumen ? { disponible: true, ...resumen } : { disponible: false };
+    if (!resumen) {
+        return { disponible: false };
+    }
+    return { disponible: true, ...resumen };
 }
