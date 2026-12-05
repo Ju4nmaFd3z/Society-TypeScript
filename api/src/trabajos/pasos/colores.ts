@@ -1,11 +1,14 @@
 import { parse, walk, generate } from 'css-tree';
 import { prisma } from '../../db/prisma.js';
-import type { Prisma } from '../../generated/prisma/client.js';
 import { descargar } from '../../utils/web-segura.js';
 import { leerLogoConGemini } from './logo-gemini.js';
 import type { ResultadoPaso } from './tipos.js';
 
 const MAX_COLORES = 6;
+
+// Si los tres canales de un color (rojo, verde y azul) se diferencian menos que esto,
+// es un gris (o blanco o negro)
+const DIFERENCIA_MINIMA_DE_COLOR = 20;
 
 // Puntos de cada color según dónde aparece
 const PUNTOS_VARIABLE = 10; // --primary-color, --brand...
@@ -29,9 +32,6 @@ interface DatosWeb {
     fuentes?: string[];
 }
 
-// Si dos colores se parecen menos que esto en sus tres canales, es un gris (o blanco o negro)
-const DIFERENCIA_MINIMA_DE_COLOR = 20;
-
 const SELECTOR_TITULO = /(^|[\s,>])h[1-3]\b/i;
 const SELECTOR_TEXTO = /(^|[\s,>])(body|html|p)\b/i;
 
@@ -39,12 +39,27 @@ const SELECTOR_TEXTO = /(^|[\s,>])(body|html|p)\b/i;
 const COLOR_HEXADECIMAL = /#([0-9a-f]{3,8})\b/gi;
 const COLOR_RGB = /rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})/gi;
 
-// Un color tal como lo guardamos: #AABBCC
+// Un color y una tipografía tal como se guardan en la ficha.
+// Son «type» y no «interface» para que Prisma los acepte como JSON.
 type ColorHallado = {
-    hex: string;
+    hex: string; // #AABBCC
     origen: 'WEB' | 'IA';
     editado: boolean;
 };
+
+type TipografiaHallada = {
+    rol: 'TITULOS' | 'TEXTO';
+    familia: string;
+    origen: 'WEB' | 'IA';
+};
+
+// Lo que se saca del CSS de la web
+interface LecturaDelCss {
+    colores: ColorHallado[];
+    titulos?: string; // tipografía de h1, h2 y h3
+    texto?: string; // tipografía de body y p
+    hayColoresGrises: boolean; // true si había colores, pero todos grises (o de WordPress)
+}
 
 // Saca los colores de un valor CSS, todos como #AABBCC
 function coloresDe(valor: string): string[] {
@@ -117,15 +132,12 @@ function sumarPuntos(puntos: Map<string, number>, valor: string, cantidad: numbe
     }
 }
 
-function masPuntosPrimero(a: [string, number], b: [string, number]): number {
-    return b[1] - a[1];
-}
-
 // Los colores de marca con más puntos, hasta el máximo
 function mejoresColores(puntos: Map<string, number>): ColorHallado[] {
+    const deMasAMenosPuntos = [...puntos.keys()].sort((a, b) => puntos.get(b)! - puntos.get(a)!);
     const colores: ColorHallado[] = [];
 
-    for (const [hex] of [...puntos].sort(masPuntosPrimero)) {
+    for (const hex of deMasAMenosPuntos) {
         if (colores.length === MAX_COLORES) {
             break;
         }
@@ -137,7 +149,7 @@ function mejoresColores(puntos: Map<string, number>): ColorHallado[] {
 }
 
 // Lee el CSS y devuelve los colores con más puntos y las letras de títulos y texto
-export function analizarCss(css: string) {
+export function analizarCss(css: string): LecturaDelCss {
     const puntos = new Map<string, number>();
     let titulos: string | undefined;
     let texto: string | undefined;
@@ -210,11 +222,11 @@ async function juntarCss(web: DatosWeb): Promise<string> {
 }
 
 // Letras de títulos y de texto. Si el CSS no las dice, se usan las de Google Fonts que cargaba la web.
-function tipografiasDe(analisis: ReturnType<typeof analizarCss>, fuentesDeGoogle: string[]): Prisma.InputJsonObject[] {
-    const titulos = analisis.titulos ?? fuentesDeGoogle[0];
-    const texto = analisis.texto ?? fuentesDeGoogle[1] ?? fuentesDeGoogle[0];
+function tipografiasDe(lectura: LecturaDelCss, fuentesDeGoogle: string[]): TipografiaHallada[] {
+    const titulos = lectura.titulos ?? fuentesDeGoogle[0];
+    const texto = lectura.texto ?? fuentesDeGoogle[1] ?? fuentesDeGoogle[0];
 
-    const tipografias: Prisma.InputJsonObject[] = [];
+    const tipografias: TipografiaHallada[] = [];
     if (titulos) {
         tipografias.push({ rol: 'TITULOS', familia: titulos, origen: 'WEB' });
     }
@@ -225,12 +237,23 @@ function tipografiasDe(analisis: ReturnType<typeof analizarCss>, fuentesDeGoogle
 }
 
 // El texto que ve el usuario en este paso
-function describir(colores: Prisma.InputJsonObject[], tipografias: Prisma.InputJsonObject[], motivoSinColores: string): string {
+function describir(colores: ColorHallado[], tipografias: TipografiaHallada[], motivoSinColores: string): string {
     if (colores.length === 0) {
         return `${motivoSinColores}; ${tipografias.length} letras`;
     }
-    const deDonde = colores[0].origen === 'IA' ? 'del logo' : 'de la web';
+    let deDonde = 'de la web';
+    if (colores[0].origen === 'IA') {
+        deDonde = 'del logo';
+    }
     return `${colores.length} colores ${deDonde} y ${tipografias.length} letras`;
+}
+
+// Por qué no hay colores de marca: o la web es en blanco y negro, o no tenía ninguno
+function motivoSinColores(lectura: LecturaDelCss): string {
+    if (lectura.hayColoresGrises) {
+        return 'Web en blanco y negro, sin colores de marca';
+    }
+    return 'No se encontraron colores en la web';
 }
 
 // Paso 4: colores y letras. Primero se leen del CSS de la web (lo que dejó el paso 2):
@@ -244,9 +267,9 @@ export async function pasoColores(analisisId: string, restauranteId: string): Pr
         return { estado: 'OMITIDO', detalle: 'La web no tiene estilos ni logo que leer' };
     }
 
-    const analisis = analizarCss(await juntarCss(web));
-    let colores: Prisma.InputJsonObject[] = analisis.colores;
-    let tipografias = tipografiasDe(analisis, web.fuentes ?? []);
+    const lectura = analizarCss(await juntarCss(web));
+    let colores = lectura.colores;
+    let tipografias = tipografiasDe(lectura, web.fuentes ?? []);
 
     // Sin colores en el CSS: se mira el logo con Gemini
     if (colores.length === 0 && web.logo) {
@@ -259,40 +282,37 @@ export async function pasoColores(analisisId: string, restauranteId: string): Pr
         }
     }
 
-    // Sin colores de marca: o la web es en blanco y negro, o ni el CSS ni el logo decían ninguno
-    const motivoSinColores = analisis.hayColoresGrises ? 'Web en blanco y negro, sin colores de marca' : 'No se encontraron colores en la web';
-
     if (colores.length === 0 && tipografias.length === 0) {
-        return { estado: 'OMITIDO', detalle: motivoSinColores };
+        return { estado: 'OMITIDO', detalle: motivoSinColores(lectura) };
     }
 
     await guardarEnFicha(restauranteId, colores, tipografias);
 
     return {
         estado: 'HECHO',
-        detalle: describir(colores, tipografias, motivoSinColores),
+        detalle: describir(colores, tipografias, motivoSinColores(lectura)),
         datos: { colores, tipografias },
     };
 }
 
 // Guarda en la ficha lo encontrado, salvo lo que el usuario ya haya cambiado
-async function guardarEnFicha(restauranteId: string, colores: Prisma.InputJsonObject[], tipografias: Prisma.InputJsonObject[]) {
+async function guardarEnFicha(restauranteId: string, colores: ColorHallado[], tipografias: TipografiaHallada[]) {
     const ficha = await prisma.ficha_marca.findUnique({ where: { restaurante_id: restauranteId } });
     const origenes = (ficha?.origen_por_campo ?? {}) as Record<string, string>;
 
-    const cambios: Prisma.ficha_marcaUpdateInput = {};
+    const cambios: { colores?: ColorHallado[]; tipografias?: TipografiaHallada[] } = {};
     if (colores.length > 0 && origenes.colores !== 'USUARIO') {
         cambios.colores = colores;
-        origenes.colores = String(colores[0].origen); // WEB o IA
+        origenes.colores = colores[0].origen; // WEB o IA
     }
     if (tipografias.length > 0 && origenes.tipografias !== 'USUARIO') {
         cambios.tipografias = tipografias;
-        origenes.tipografias = String(tipografias[0].origen);
+        origenes.tipografias = tipografias[0].origen;
     }
 
     await prisma.ficha_marca.upsert({
         where: { restaurante_id: restauranteId },
-        create: { restaurante_id: restauranteId, ...cambios, origen_por_campo: origenes } as Prisma.ficha_marcaUncheckedCreateInput,
+        create: { restaurante_id: restauranteId, ...cambios, origen_por_campo: origenes },
         update: { ...cambios, origen_por_campo: origenes },
     });
 }

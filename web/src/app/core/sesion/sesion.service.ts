@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthApi } from '../api/auth.api';
 import { components } from '../api/contrato';
@@ -16,15 +16,16 @@ interface SesionGuardada {
   caducaEn: number;
 }
 
-@Injectable({
-  providedIn: 'root',
-})
+@Injectable({ providedIn: 'root' })
 export class SesionService {
-
   private authApi = inject(AuthApi);
   private restaurantesApi = inject(RestauranteApi);
   private alta: boolean | null = null; // null = no se sabe, true = alta hecha, false = alta no hecha
   private renovacion: Promise<boolean> | null = null; // la renovación en marcha, si hay una
+
+  // Nombre del local para la cabecera del panel (null si todavía no tiene local).
+  // Lo pone cargarAlta y lo actualiza la ficha cuando el usuario cambia el nombre.
+  readonly nombreLocal = signal<string | null>(null);
 
   token(): string | null {
     return this.leer()?.accessToken ?? null;
@@ -34,12 +35,32 @@ export class SesionService {
     return this.leer() !== null;
   }
 
+  // El email va dentro del accessToken, que es un JWT de Supabase: no hace falta pedirlo a la API.
+  // Un JWT son tres trozos separados por puntos (cabecera.datos.firma) y los datos van en base64url.
+  email(): string | null {
+    const token = this.token();
+    if (token === null) {
+      return null;
+    }
+    try {
+      const datos = token.split('.')[1];
+      const base64 = datos.replace(/-/g, '+').replace(/_/g, '/'); // base64url → base64 normal
+      const contenido = JSON.parse(atob(base64)) as { email?: string };
+      return contenido.email ?? null;
+    } catch {
+      return null; // un token que no se puede leer: la cabecera sale sin cuenta
+    }
+  }
+
   altaCompletada(): boolean {
     return this.alta === true;
   }
 
   rutaDeInicio(): string {
-    return this.altaCompletada() ? '/resumen' : '/alta/buscar'
+    if (this.altaCompletada()) {
+      return '/resumen';
+    }
+    return '/alta/buscar';
   }
 
   // Iniciar sesión y registro de una nueva cuenta.
@@ -49,6 +70,7 @@ export class SesionService {
     const sesion = await firstValueFrom(this.authApi.registro(email, contrasena));
     await this.guardarYCargarAlta(sesion);
   }
+
   async iniciarSesion(email: string, contrasena: string): Promise<void> {
     const sesion = await firstValueFrom(this.authApi.acceso(email, contrasena));
     await this.guardarYCargarAlta(sesion);
@@ -64,7 +86,13 @@ export class SesionService {
   // Si varias peticiones fallan a la vez, todas esperan a la misma renovación: así el
   // refreshToken se gasta una sola vez (la API da uno nuevo en cada renovación).
   renovar(): Promise<boolean> {
-    this.renovacion ??= this.pedirRenovacion().finally(() => (this.renovacion = null));
+    if (this.renovacion === null) {
+      this.renovacion = this.pedirRenovacion();
+      // Al terminar (bien o mal) se olvida, para que la próxima vez se renueve de nuevo
+      this.renovacion.finally(() => {
+        this.renovacion = null;
+      });
+    }
     return this.renovacion;
   }
 
@@ -84,17 +112,19 @@ export class SesionService {
 
   // Tras recargar hay token pero no sabemos el estado del alta
   async cargarAlta(): Promise<void> {
-    const r = await firstValueFrom(this.restaurantesApi.mio());
-    this.alta = r.altaEstado === 'COMPLETADA';
+    const mio = await firstValueFrom(this.restaurantesApi.mio());
+    this.alta = mio.altaEstado === 'COMPLETADA';
+    this.nombreLocal.set(mio.restaurante?.nombre ?? null);
   }
 
-   completarAlta(): void {
+  completarAlta(): void {
     this.alta = true;
   }
 
   cerrarSesion(): void {
     localStorage.removeItem(CLAVE); // borra el accessToken y el refreshToken
     this.alta = null;
+    this.nombreLocal.set(null);
   }
 
   private guardar(sesion: Sesion): void {

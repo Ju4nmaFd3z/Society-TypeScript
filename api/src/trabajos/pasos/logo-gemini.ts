@@ -35,11 +35,17 @@ export async function leerLogoConGemini(urlLogo: string): Promise<DatosDelLogo |
         return null;
     }
 
-    const respuesta = await preguntarAGemini(PREGUNTA, RESPUESTA, {
-        tipo: logo.tipo.split(';')[0],
-        datos: logo.cuerpo,
-    });
+    // El tipo puede venir como «image/png; charset=...»: a Gemini solo le vale «image/png»
+    const formato = logo.tipo.split(';')[0];
+    const respuesta = await preguntarAGemini(PREGUNTA, RESPUESTA, { tipo: formato, datos: logo.cuerpo });
 
-    const colores = [...new Set(respuesta.colores.map((c) => c.toUpperCase()))];
+    // Todos en mayúsculas (#AABBCC, como los de la web) y sin repetir
+    const colores: string[] = [];
+    for (const color of respuesta.colores) {
+        const enMayusculas = color.toUpperCase();
+        if (!colores.includes(enMayusculas)) {
+            colores.push(enMayusculas);
+        }
+    }
     return { colores, tipografia: respuesta.tipografia };
 }

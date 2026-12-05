@@ -32,9 +32,7 @@
       @for (lugar of estado.resultados; track lugar.placeId) {
         <app-tarjeta-cristal [destacada]="elegido?.placeId === lugar.placeId">
           <button type="button" class="block w-full text-left" (click)="elegir(lugar)">
-            @if (lugar.fotos?.[0]; as foto) {
-              <img [src]="foto.name" [alt]="lugar.nombre" class="aspect-[4/3] w-full rounded-tarjeta-y-campo object-cover" />
-            }
+            <app-fotos-lugar [fotos]="lugar.fotos ?? []" [nombre]="lugar.nombre" />
             <p class="mt-espacio-6 text-cuerpo-pequeno-11-5 text-texto-terciario">Google Maps</p>
             <h2 class="mt-espacio-8 text-cuerpo-destacado-15 text-tinta">{{ lugar.nombre }}</h2>
             @if (lugar.direccion) {

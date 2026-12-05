@@ -1,4 +1,4 @@
-<section class="mx-auto flex w-full max-w-2xl flex-col gap-espacio-16">
+<section class="mx-auto flex w-full max-w-5xl flex-col gap-espacio-16">
   <header>
     <p class="text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">Tu ficha · Paso 4 de 6</p>
     <h1 class="mt-espacio-6 font-display text-titulo-pantalla-24 text-tinta">Así te ve internet</h1>
@@ -10,79 +10,131 @@
   } @else if (estado.tipo === 'error') {
     <app-estado-error (reintentar)="cargar()" />
   } @else if (estado.tipo === 'conDatos') {
-    <app-bloque-ficha titulo="Tu local" [origen]="estado.ficha.origenPorCampo.nombre" [editable]="true" (editar)="editar('nombre')">
-      <p class="text-cuerpo-destacado-15 text-tinta">{{ estado.ficha.nombre }}</p>
-    </app-bloque-ficha>
+    <!-- Grid aleatorio: cada vez que se entra cambian el orden y el tamaño de los bloques.
+         grid-flow-dense rellena los huecos que dejan los bloques grandes. En el móvil, una columna. -->
+    <div class="grid grid-cols-1 gap-espacio-16 md:grid-flow-row-dense md:auto-rows-[minmax(8rem,auto)] md:grid-cols-4">
+      @for (bloque of grid; track bloque.id) {
+        <div [class]="bloque.tamano">
+          @switch (bloque.id) {
+            @case ('nombre') {
+              <app-bloque-ficha titulo="Tu local" [origen]="estado.ficha.origenPorCampo['nombre']" [editable]="true" (editar)="editar('nombre')">
+                <p class="text-cuerpo-destacado-15 text-tinta">{{ estado.ficha.nombre }}</p>
+              </app-bloque-ficha>
+            }
 
-    <app-bloque-ficha
-      titulo="Descripción"
-      [origen]="estado.ficha.origenPorCampo.descripcionCorta"
-      [editable]="true"
-      (editar)="editar('descripcionCorta')"
-    >
-      <p class="text-cuerpo-secundario-12-5 text-texto-secundario">{{ estado.ficha.descripcionCorta }}</p>
-    </app-bloque-ficha>
+            @case ('descripcion') {
+              <app-bloque-ficha
+                titulo="Descripción"
+                [origen]="estado.ficha.origenPorCampo['descripcionCorta']"
+                [editable]="true"
+                (editar)="editar('descripcionCorta')"
+              >
+                @if (estado.ficha.descripcionCorta) {
+                  <p class="text-cuerpo-secundario-12-5 text-texto-secundario">{{ estado.ficha.descripcionCorta }}</p>
+                } @else {
+                  <p class="text-cuerpo-secundario-12-5 text-texto-terciario">Todavía no hay descripción. Toca el lápiz para escribirla.</p>
+                }
+              </app-bloque-ficha>
+            }
 
-    @if (estado.resumenGoogle; as resumen) {
-      <app-bloque-ficha titulo="Valoración en Google" origen="GOOGLE">
-        <p class="text-cuerpo-destacado-15 text-tinta">★ {{ resumen.valoracion }} · {{ resumen.numResenas }} reseñas</p>
-      </app-bloque-ficha>
-    } @else {
-      <p class="text-cuerpo-secundario-12-5 text-texto-secundario">
-        Diste de alta tu local a mano, así que no enseñamos la valoración ni las reseñas de Google.
-      </p>
-    }
+            @case ('valoracion') {
+              @if (estado.resumenGoogle.disponible) {
+                <app-bloque-ficha titulo="Valoración en Google" origen="GOOGLE">
+                  <p class="text-cuerpo-destacado-15 text-tinta">
+                    ★ {{ estado.resumenGoogle.valoracion }} · {{ estado.resumenGoogle.numResenas }} reseñas
+                  </p>
+                  @if (estado.resumenGoogle.googleMapsUri) {
+                    <a
+                      [href]="estado.resumenGoogle.googleMapsUri"
+                      target="_blank"
+                      rel="noopener"
+                      class="mt-espacio-6 inline-block text-cuerpo-pequeno-11-5 text-azul underline"
+                    >
+                      Ver en Google Maps
+                    </a>
+                  }
+                </app-bloque-ficha>
+              } @else {
+                <app-bloque-ficha titulo="Valoración en Google">
+                  <p class="text-cuerpo-secundario-12-5 text-texto-secundario">
+                    Diste de alta tu local a mano, así que no enseñamos la valoración ni las reseñas de Google.
+                  </p>
+                </app-bloque-ficha>
+              }
+            }
 
-    <app-bloque-ficha titulo="Cómo hablas" [origen]="estado.ficha.origenPorCampo.tonos" [editable]="true" (editar)="editar('tonos')">
-      <div class="flex flex-wrap gap-espacio-8">
-        @for (tono of estado.ficha.tonos; track tono) {
-          <span class="chip cristal-claro">{{ tono }}</span>
-        }
-      </div>
-    </app-bloque-ficha>
+            @case ('tonos') {
+              <app-bloque-ficha titulo="Cómo hablas" [origen]="estado.ficha.origenPorCampo['tonos']" [editable]="true" (editar)="editar('tonos')">
+                <div class="flex flex-wrap gap-espacio-8">
+                  @for (tono of estado.ficha.tonos; track tono) {
+                    <span class="chip cristal-claro">{{ tono }}</span>
+                  } @empty {
+                    <p class="text-cuerpo-secundario-12-5 text-texto-terciario">Elige al menos un tono para poder seguir.</p>
+                  }
+                </div>
+              </app-bloque-ficha>
+            }
 
-    <app-bloque-ficha
-      titulo="Frase de ejemplo"
-      [origen]="estado.ficha.origenPorCampo.fraseEjemplo"
-      [editable]="true"
-      (editar)="editar('fraseEjemplo')"
-    >
-      <p class="text-cuerpo-secundario-12-5 text-texto-secundario">«{{ estado.ficha.fraseEjemplo }}»</p>
-    </app-bloque-ficha>
+            @case ('frase') {
+              <app-bloque-ficha
+                titulo="Frase de ejemplo"
+                [origen]="estado.ficha.origenPorCampo['fraseEjemplo']"
+                [editable]="true"
+                (editar)="editar('fraseEjemplo')"
+              >
+                @if (estado.ficha.fraseEjemplo) {
+                  <p class="text-cuerpo-secundario-12-5 text-texto-secundario">«{{ estado.ficha.fraseEjemplo }}»</p>
+                } @else {
+                  <p class="text-cuerpo-secundario-12-5 text-texto-terciario">Todavía no hay frase. Toca el lápiz para escribirla.</p>
+                }
+              </app-bloque-ficha>
+            }
 
-    <app-bloque-ficha titulo="Tus colores y letras" [origen]="estado.ficha.origenPorCampo.colores">
-      <div class="flex flex-wrap gap-espacio-10">
-        @for (color of estado.ficha.colores; track color.hex) {
-          <div class="flex items-center gap-espacio-6">
-            <span class="size-6 rounded-chip border border-tinta/10" [style.background-color]="color.hex"></span>
-            <span class="text-cuerpo-pequeno-11-5 text-texto-secundario">{{ color.nombre }}</span>
-          </div>
-        }
-      </div>
-      <ul class="mt-espacio-10 flex flex-col gap-espacio-6">
-        @for (tipografia of estado.ficha.tipografias; track tipografia.rol) {
-          <li class="text-cuerpo-secundario-12-5 text-texto-secundario">
-            {{ tipografia.familia }} · {{ tipografia.coincidencia | percent }} de parecido
-          </li>
-        }
-      </ul>
-    </app-bloque-ficha>
+            @case ('colores') {
+              <app-bloque-ficha titulo="Tus colores y letras" [origen]="estado.ficha.origenPorCampo['colores']">
+                <div class="flex flex-wrap gap-espacio-10">
+                  @for (color of estado.ficha.colores; track color.hex) {
+                    <div class="flex items-center gap-espacio-6">
+                      <span class="size-6 rounded-chip border border-tinta/10" [style.background-color]="color.hex"></span>
+                      <!-- Los colores sacados de la web no tienen nombre: se enseña el código -->
+                      <span class="text-cuerpo-pequeno-11-5 text-texto-secundario">{{ color.nombre ?? color.hex }}</span>
+                    </div>
+                  } @empty {
+                    <p class="text-cuerpo-secundario-12-5 text-texto-terciario">No hemos encontrado tus colores.</p>
+                  }
+                </div>
+                <ul class="mt-espacio-10 flex flex-col gap-espacio-6">
+                  @for (tipografia of estado.ficha.tipografias; track tipografia.rol) {
+                    <li class="text-cuerpo-secundario-12-5 text-texto-secundario">
+                      {{ tipografia.familia }}
+                      @if (tipografia.coincidencia !== undefined) {
+                        · {{ tipografia.coincidencia | percent }} de parecido
+                      }
+                    </li>
+                  }
+                </ul>
+              </app-bloque-ficha>
+            }
 
-    <app-bloque-ficha titulo="Dónde te encuentran" [origen]="estado.ficha.origenPorCampo.canales">
-      <ul class="flex flex-col gap-espacio-6">
-        @for (canal of estado.ficha.canales; track canal.tipo) {
-          <li class="text-cuerpo-secundario-12-5 text-texto-secundario">{{ nombreDeCanal[canal.tipo] }}: {{ canal.valor }}</li>
-        }
-      </ul>
-      <div class="mt-espacio-10">
-        @if (estado.instagram.conectado) {
-          <p class="text-cuerpo-secundario-12-5 text-positivo">Instagram conectado: {{ '@' + estado.instagram.usuario }}</p>
-        } @else {
-          <!-- PROVISIONAL: sin acción hasta el OAuth de Instagram (SOCIETY-92) -->
-          <app-boton variante="secundario" [deshabilitado]="true">Conectar Instagram</app-boton>
-        }
-      </div>
-    </app-bloque-ficha>
+            @case ('canales') {
+              <app-bloque-ficha titulo="Dónde te encuentran" [origen]="origenDeLosCanales(estado.ficha)">
+                <ul class="flex flex-col gap-espacio-6">
+                  @for (canal of estado.ficha.canales; track canal.tipo + canal.valor) {
+                    <li class="text-cuerpo-secundario-12-5 text-texto-secundario">{{ nombreDeCanal[canal.tipo] }}: {{ canal.valor }}</li>
+                  } @empty {
+                    <li class="text-cuerpo-secundario-12-5 text-texto-terciario">No hemos encontrado dónde te encuentran.</li>
+                  }
+                </ul>
+                <div class="mt-espacio-10">
+                  <!-- PROVISIONAL: sin acción hasta el OAuth de Instagram (SOCIETY-92) -->
+                  <app-boton variante="secundario" [deshabilitado]="true">Conectar Instagram</app-boton>
+                </div>
+              </app-bloque-ficha>
+            }
+          }
+        </div>
+      }
+    </div>
 
     @if (!puedeConfirmar) {
       <p class="text-cuerpo-secundario-12-5 text-alerta">Para seguir, tu ficha necesita el nombre y al menos un tono.</p>
@@ -97,7 +149,7 @@
     @if (editando) {
       <app-edicion-campo
         [campo]="editando"
-        [valor]="estado.ficha[editando]"
+        [valor]="valorDe(estado.ficha, editando)"
         [guardando]="guardando"
         [error]="errorEdicion"
         (guardar)="guardarCampo($event)"

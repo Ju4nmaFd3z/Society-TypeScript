@@ -35,22 +35,45 @@ function perfilDe(enlace: URL, dominio: 'instagram.com' | 'tiktok.com'): string 
     return esUsuarioValido ? usuario : undefined;
 }
 
+// Una imagen parece el logo si su dirección, su texto alternativo, su clase o su id
+// dicen «logo», «brand» o «marca», y no es un botón de compartir
+function pareceLogo(imagen: cheerio.Cheerio<any>): boolean {
+    const pistas = [imagen.attr('src'), imagen.attr('alt'), imagen.attr('class'), imagen.attr('id')].join(' ');
+    return /logo|brand|marca/i.test(pistas) && !COMPARTIR.test(pistas);
+}
+
+// La dirección de la primera imagen que parece el logo, entre las que encuentra el selector
+function primerLogo($: cheerio.CheerioAPI, selector: string): string | undefined {
+    for (const elemento of $(selector).toArray()) {
+        const imagen = $(elemento);
+        if (pareceLogo(imagen)) {
+            return imagen.attr('src');
+        }
+    }
+    return undefined;
+}
+
 // Busca el logo en cascada: primero una imagen con «logo» en la cabecera y luego
 // cualquiera con «logo». Los iconos de la página van aparte: valen, pero no son el logo.
 function buscarLogo($: cheerio.CheerioAPI) {
-    const pareceLogo = (_: number, el: any) => {
-        const pistas = `${$(el).attr('src')} ${$(el).attr('alt')} ${$(el).attr('class')} ${$(el).attr('id')}`;
-        return /logo|brand|marca/i.test(pistas) && !COMPARTIR.test(pistas);
-    };
+    const enCabecera = primerLogo($, 'header img, nav img, a[href="/"] img');
+    const enCualquierSitio = primerLogo($, 'img');
 
-    const enCabecera = $('header img, nav img, a[href="/"] img').filter(pareceLogo).first().attr('src');
-    const enCualquierSitio = $('img').filter(pareceLogo).first().attr('src');
     return {
         logo: enCabecera ?? enCualquierSitio,
         icono: $('link[rel="apple-touch-icon"], link[rel~="icon"]').first().attr('href'),
         // Muchas webs llevan el logo como <svg> dentro de la página: no hay URL que guardar
         svgIncrustado: $('header svg, nav svg, a[href="/"] svg').length > 0,
     };
+}
+
+// Los <style> de la propia página: son CSS que ya tenemos, sin descargar nada más
+function estilosDeLaPagina($: cheerio.CheerioAPI): string {
+    const estilos: string[] = [];
+    $('style').each((_, elemento) => {
+        estilos.push($(elemento).text());
+    });
+    return estilos.join('\n').slice(0, MAX_ESTILOS);
 }
 
 // Teléfono o WhatsApp válidos: entre 9 y 15 cifras
@@ -275,8 +298,7 @@ export async function pasoWeb(restauranteId: string): Promise<ResultadoPaso> {
     const hojas = hojasDeEstilo($, pagina.url);
     const css = cssPropios(hojas);
     const fuentes = fuentesDeGoogle(hojas);
-    // Los <style> de la propia página: son CSS que ya tenemos, sin descargar nada más
-    const estilos = $('style').map((_, el) => $(el).text()).get().join('\n').slice(0, MAX_ESTILOS);
+    const estilos = estilosDeLaPagina($);
 
     const hallado = buscarLogo($);
     const logo = urlAbsoluta(hallado.logo, pagina.url);
