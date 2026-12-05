@@ -1,5 +1,6 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { SesionService } from '../../sesion/sesion.service';
 import { NAVEGACION_PANEL } from '../navegacion-panel';
 
 /**
@@ -12,11 +13,18 @@ import { NAVEGACION_PANEL } from '../navegacion-panel';
   templateUrl: './panel-layout.component.html',
 })
 export class PanelLayoutComponent {
+  private sesion = inject(SesionService);
+
   protected readonly navegacion = NAVEGACION_PANEL;
 
-  // PROVISIONAL: datos de ejemplo (D-37). Los sustituirá un store cuando exista la API.
-  protected readonly nombreLocal = signal('Bar El Boquerón Dorado');
-  protected readonly cuenta = signal('Cuenta de ejemplo');
+  // El local y la cuenta de verdad, sacados de la sesión
+  protected readonly nombreLocal = this.sesion.nombreLocal;
 
-  protected readonly inicialCuenta = () => this.cuenta().charAt(0).toUpperCase();
+  protected get cuenta(): string {
+    return this.sesion.email() ?? '';
+  }
+
+  protected get inicialCuenta(): string {
+    return this.cuenta.charAt(0).toUpperCase();
+  }
 }

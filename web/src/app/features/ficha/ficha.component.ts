@@ -94,6 +94,7 @@ export class FichaComponent implements OnInit {
       ]);
       this.grid = gridAleatorio();
       this.estado = { tipo: 'conDatos', restauranteId, ficha, resumenGoogle };
+      this.sesion.nombreLocal.set(ficha.nombre);
     } catch {
       this.estado = { tipo: 'error' };
     }
@@ -126,6 +127,7 @@ export class FichaComponent implements OnInit {
     try {
       const ficha = await firstValueFrom(this.fichas.cambiar(this.estado.restauranteId, cambio));
       this.estado = { ...this.estado, ficha };
+      this.sesion.nombreLocal.set(ficha.nombre); // por si ha cambiado el nombre: la cabecera lo enseña
       this.editando = null;
     } catch (error) {
       this.errorEdicion = mensajeDeError(error, 'No hemos podido guardar el cambio. Inténtalo de nuevo.');

@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthApi } from '../api/auth.api';
 import { components } from '../api/contrato';
@@ -23,12 +23,33 @@ export class SesionService {
   private alta: boolean | null = null; // null = no se sabe, true = alta hecha, false = alta no hecha
   private renovacion: Promise<boolean> | null = null; // la renovación en marcha, si hay una
 
+  // Nombre del local para la cabecera del panel (null si todavía no tiene local).
+  // Lo pone cargarAlta y lo actualiza la ficha cuando el usuario cambia el nombre.
+  readonly nombreLocal = signal<string | null>(null);
+
   token(): string | null {
     return this.leer()?.accessToken ?? null;
   }
 
   haySesion(): boolean {
     return this.leer() !== null;
+  }
+
+  // El email va dentro del accessToken, que es un JWT de Supabase: no hace falta pedirlo a la API.
+  // Un JWT son tres trozos separados por puntos (cabecera.datos.firma) y los datos van en base64url.
+  email(): string | null {
+    const token = this.token();
+    if (token === null) {
+      return null;
+    }
+    try {
+      const datos = token.split('.')[1];
+      const base64 = datos.replace(/-/g, '+').replace(/_/g, '/'); // base64url → base64 normal
+      const contenido = JSON.parse(atob(base64)) as { email?: string };
+      return contenido.email ?? null;
+    } catch {
+      return null; // un token que no se puede leer: la cabecera sale sin cuenta
+    }
   }
 
   altaCompletada(): boolean {
@@ -93,6 +114,7 @@ export class SesionService {
   async cargarAlta(): Promise<void> {
     const mio = await firstValueFrom(this.restaurantesApi.mio());
     this.alta = mio.altaEstado === 'COMPLETADA';
+    this.nombreLocal.set(mio.restaurante?.nombre ?? null);
   }
 
   completarAlta(): void {
@@ -102,6 +124,7 @@ export class SesionService {
   cerrarSesion(): void {
     localStorage.removeItem(CLAVE); // borra el accessToken y el refreshToken
     this.alta = null;
+    this.nombreLocal.set(null);
   }
 
   private guardar(sesion: Sesion): void {

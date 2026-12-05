@@ -5,14 +5,14 @@
       <span class="w-[13rem] font-display text-titulo-pantalla-24 text-azul-society">Society</span>
       <div class="flex flex-col">
         <span class="text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">Tu local</span>
-        <span class="text-cuerpo-destacado-15 text-tinta">{{ nombreLocal() }}</span>
+        <span class="text-cuerpo-destacado-15 text-tinta">{{ nombreLocal() ?? 'Sin dar de alta' }}</span>
       </div>
     </div>
 
     <div class="flex items-center gap-espacio-12">
-      <span class="text-cuerpo-secundario-12-5 text-texto-secundario">{{ cuenta() }}</span>
+      <span class="text-cuerpo-secundario-12-5 text-texto-secundario">{{ cuenta }}</span>
       <span class="flex size-10 items-center justify-center rounded-full bg-azul text-cuerpo-destacado-15 text-blanco" aria-hidden="true">
-        {{ inicialCuenta() }}
+        {{ inicialCuenta }}
       </span>
     </div>
   </header>
