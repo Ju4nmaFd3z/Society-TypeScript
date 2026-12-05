@@ -1,21 +1,37 @@
 import { prisma } from '../db/prisma.js';
 import type { trabajo } from '../generated/prisma/client.js';
 import type { ResultadoFase } from './manejadores.js';
+import { pasoColores } from './pasos/colores.js';
+import { pasoGoogleMaps } from './pasos/google-maps.js';
+import { pasoInstagram } from './pasos/instagram.js';
+import type { ResultadoPaso } from './pasos/tipos.js';
+import { pasoWeb } from './pasos/web.js';
 
 // Los 5 pasos del análisis, en el orden del contrato (PasoAnalisis.fuente).
 // El trabajo hace una fase por paso: la fase 0 es el paso 1, y así.
 export const PASOS_ANALISIS = ['GOOGLE_MAPS', 'WEB', 'INSTAGRAM', 'COLORES', 'FICHA_IA'];
 
-// Cómo queda un paso al terminar
-interface ResultadoPaso {
-    estado: 'HECHO' | 'OMITIDO';
-    detalle?: string;
-}
+// Los pasos 1 a 4 no son críticos: si uno falla tras todos los reintentos, el
+// análisis sigue y acaba PARCIAL. El 5 (ficha con IA) sí: si falla, falla el trabajo.
+const PASOS_NO_CRITICOS = ['GOOGLE_MAPS', 'WEB', 'INSTAGRAM', 'COLORES'];
 
-// Lo que hace cada paso. Todavía ninguno está programado: los pasos 1 a 4
-// llegan con SOCIETY-68 y el 5 con SOCIETY-69. Hasta entonces se omiten.
-async function ejecutarPaso(_fuente: string, _analisisId: string): Promise<ResultadoPaso> {
-    return { estado: 'OMITIDO', detalle: 'Pendiente de programar' };
+// Reintentos de una fase antes de darla por perdida (los mismos que usa el worker)
+const MAX_REINTENTOS = 3;
+
+// Lo que hace cada paso. El 5 llega con SOCIETY-69: hasta entonces se omite.
+async function ejecutarPaso(fuente: string, analisisId: string, restauranteId: string): Promise<ResultadoPaso> {
+    switch (fuente) {
+        case 'GOOGLE_MAPS':
+            return pasoGoogleMaps(restauranteId);
+        case 'WEB':
+            return pasoWeb(restauranteId);
+        case 'INSTAGRAM':
+            return pasoInstagram();
+        case 'COLORES':
+            return pasoColores(analisisId, restauranteId);
+        default:
+            return { estado: 'OMITIDO', detalle: 'Pendiente de programar' };
+    }
 }
 
 // Trabajo ANALISIS: datos = {analisisId}. Cada fase ejecuta un paso.
@@ -50,11 +66,26 @@ export async function analisis(t: trabajo): Promise<ResultadoFase> {
         data: { estado: 'EN_CURSO', iniciado_en: new Date() },
     });
 
-    const resultado = await ejecutarPaso(fuente, analisisId);
+    let resultado: ResultadoPaso;
+    try {
+        resultado = await ejecutarPaso(fuente, analisisId, actual.restaurante_id);
+    } catch (error) {
+        // Mientras queden reintentos, el error sube y el worker repite la fase
+        if (!PASOS_NO_CRITICOS.includes(fuente) || t.intentos < MAX_REINTENTOS) {
+            throw error;
+        }
+        console.error(`Análisis ${analisisId}, paso ${fuente} sin reintentos:`, error);
+        resultado = { estado: 'ERROR', detalle: 'No se pudo completar este paso' };
+    }
 
     await prisma.paso_analisis.update({
         where: paso,
-        data: { estado: resultado.estado, detalle: resultado.detalle ?? null, terminado_en: new Date() },
+        data: {
+            estado: resultado.estado,
+            detalle: resultado.detalle ?? null,
+            datos: resultado.datos,
+            terminado_en: new Date(),
+        },
     });
 
     // Quedan pasos: el worker ejecutará el siguiente en otra fase

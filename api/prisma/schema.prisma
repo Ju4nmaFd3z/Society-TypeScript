@@ -111,6 +111,7 @@ model paso_analisis {
   fuente       String // GOOGLE_MAPS · WEB · INSTAGRAM · COLORES · FICHA_IA
   estado       String    @default("PENDIENTE") // PENDIENTE · EN_CURSO · HECHO · OMITIDO · ERROR
   detalle      String? // lo que ve el usuario, por ejemplo «312 reseñas en Google»
+  datos        Json? // lo que saca el paso (reseñas, texto de la web...) para los pasos siguientes y la ficha
   iniciado_en  DateTime? @db.Timestamptz(6)
   terminado_en DateTime? @db.Timestamptz(6)
 
