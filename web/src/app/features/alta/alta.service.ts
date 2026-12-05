@@ -51,26 +51,34 @@ export class AltaService {
       params['pageToken'] = pageToken;
     }
 
-    return this.http.get<BusquedaRespuesta>(`${API_URL}/places/search`, { params }).pipe(
-      // La foto de Google es una referencia, no una URL, y pedirla necesita otra llamada
-      // por cada tarjeta: de momento las tarjetas salen sin foto.
-      map((respuesta) => ({
-        ...respuesta,
-        resultados: respuesta.resultados.map((lugar) => ({ ...lugar, fotos: undefined })),
-      })),
-    );
+    return this.http.get<BusquedaRespuesta>(`${API_URL}/places/search`, { params }).pipe(map(sinFotos));
   }
 
   // Crea el local y, justo después, lanza su análisis. Devuelve el id del análisis.
   crear(peticion: AltaGooglePeticion | AltaManualPeticion): Observable<ResultadoAlta> {
     return this.http.post<{ id: string }>(`${API_URL}/restaurantes`, peticion).pipe(
-      switchMap((local) => this.http.post<{ analisisId: string }>(`${API_URL}/restaurantes/${local.id}/analisis`, {})),
+      switchMap((local) => this.lanzarAnalisis(local.id)),
       map((analisis): ResultadoAlta => ({ tipo: 'creado', id: analisis.analisisId })),
-      catchError((error: unknown) => {
-        // 409: el usuario ya tiene un local (D-13) o ese local de Google ya está dado de alta
-        const duplicado = error instanceof ErrorSociety && error.status === 409;
-        return of<ResultadoAlta>(duplicado ? { tipo: 'duplicado' } : { tipo: 'error' });
-      }),
+      catchError((error: unknown) => of(resultadoDelError(error))),
     );
   }
+
+  private lanzarAnalisis(restauranteId: string): Observable<{ analisisId: string }> {
+    return this.http.post<{ analisisId: string }>(`${API_URL}/restaurantes/${restauranteId}/analisis`, {});
+  }
+}
+
+// La foto de Google es una referencia, no una URL, y pedirla necesita otra llamada
+// por cada tarjeta: de momento las tarjetas salen sin foto.
+function sinFotos(respuesta: BusquedaRespuesta): BusquedaRespuesta {
+  const resultados = respuesta.resultados.map((lugar) => ({ ...lugar, fotos: undefined }));
+  return { ...respuesta, resultados };
+}
+
+// 409: el usuario ya tiene un local (D-13) o ese local de Google ya está dado de alta
+function resultadoDelError(error: unknown): ResultadoAlta {
+  if (error instanceof ErrorSociety && error.status === 409) {
+    return { tipo: 'duplicado' };
+  }
+  return { tipo: 'error' };
 }
