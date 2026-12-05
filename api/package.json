@@ -13,6 +13,7 @@
     "build": "tsc",
     "start": "node --env-file-if-exists=.env dist/local.js",
     "typecheck": "tsc --noEmit",
+    "test": "tsx --test 'src/**/*.test.ts'",
     "postinstall": "prisma generate",
     "db:migrar": "prisma migrate deploy",
     "db:comprobar": "tsx --env-file-if-exists=.env scripts/comprobar-bd.ts"
