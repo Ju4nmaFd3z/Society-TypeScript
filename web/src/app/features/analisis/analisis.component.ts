@@ -6,7 +6,7 @@ import { RestauranteApi } from '../../core/api/restaurantes.api';
 import { BotonComponent } from '../../shared/ui/boton/boton.component';
 import { EstadoCargandoComponent } from '../../shared/ui/estado-cargando/estado-cargando.component';
 import { EstadoErrorComponent } from '../../shared/ui/estado-error/estado-error.component';
-import { AnalisisStore } from './analisis.store';
+import { AnalisisStore, pasoTerminado } from './analisis.store';
 
 const NOMBRE_DE_PASO: Record<PasoAnalisis['fuente'], string> = {
   GOOGLE_MAPS: 'Google Maps',
@@ -72,7 +72,7 @@ export class AnalisisComponent implements OnInit, OnDestroy {
     if (!this.store.terminado()) {
       return pasos;
     }
-    return pasos.filter((p) => p.estado === 'HECHO' || p.estado === 'OMITIDO' || p.estado === 'ERROR');
+    return pasos.filter(pasoTerminado);
   }
 
   porcentaje(): number {

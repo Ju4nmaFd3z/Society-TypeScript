@@ -1,11 +1,16 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { Subscription, switchMap, takeWhile, timer } from 'rxjs';
-import { Analisis, AnalisisApi } from '../../core/api/analisis.api';
+import { Analisis, AnalisisApi, PasoAnalisis } from '../../core/api/analisis.api';
 
 const CADA_MS = 3000;
 
 // Con uno de estos estados el análisis ya no cambia y se deja de preguntar
 const ESTADOS_TERMINALES: Analisis['estado'][] = ['COMPLETADO', 'PARCIAL', 'ERROR', 'CANCELADO'];
+
+// Un paso ha terminado cuando ya no está pendiente ni en marcha, sea cual sea el resultado
+export function pasoTerminado(paso: PasoAnalisis): boolean {
+  return paso.estado === 'HECHO' || paso.estado === 'OMITIDO' || paso.estado === 'ERROR';
+}
 
 // Estado de S03: pregunta a la API cada 3 s por el análisis hasta que termina.
 // Se pide en el componente (providers), así cada pantalla empieza de cero.
@@ -15,9 +20,10 @@ export class AnalisisStore {
   readonly hayError = signal(false);
 
   // Pasos ya terminados, sea cual sea el resultado: es el «3 de 5» de la barra
-  readonly pasosTerminados = computed(
-    () => this.analisis()?.pasos.filter((p) => p.estado === 'HECHO' || p.estado === 'OMITIDO' || p.estado === 'ERROR').length ?? 0,
-  );
+  readonly pasosTerminados = computed(() => {
+    const pasos = this.analisis()?.pasos ?? [];
+    return pasos.filter(pasoTerminado).length;
+  });
   readonly totalPasos = computed(() => this.analisis()?.pasos.length ?? 0);
 
   // «Quedan unos N min», o «Casi listo…» cuando la API dice 0. Vacío si no hay estimación.
@@ -29,7 +35,10 @@ export class AnalisisStore {
     return segundos === 0 ? 'Casi listo…' : `Quedan unos ${Math.ceil(segundos / 60)} min`;
   });
 
-  readonly terminado = computed(() => ESTADOS_TERMINALES.includes(this.analisis()?.estado as Analisis['estado']));
+  readonly terminado = computed(() => {
+    const analisis = this.analisis();
+    return analisis !== null && ESTADOS_TERMINALES.includes(analisis.estado);
+  });
 
   private consulta: Subscription | null = null;
 

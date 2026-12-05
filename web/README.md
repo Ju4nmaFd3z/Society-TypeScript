@@ -60,6 +60,21 @@ La sesión la lleva `SesionService` (`core/sesion/sesion.service.ts`), con la AP
 - `errorInterceptor` (`core/api/error.interceptor.ts`) convierte los errores de la API en `ErrorSociety`, con su `code` (`CREDENCIALES_INCORRECTAS`, `DUPLICADO`, `SIN_RED`…).
 - Los guards (`core/sesion/guards.ts`) preguntan a `GET /restaurantes/mio` (`RestauranteApi`) si el alta está completada. Si el token ha caducado, cierran la sesión y vuelven a `/acceso`.
 
+## Alta del local y análisis (S03)
+
+El alta usa la API real (`features/alta/alta.service.ts`):
+
+- Buscar: `GET /places/search` con el texto y, para «Ver más», el `pageToken`.
+- Crear: `POST /restaurantes` y, con el local creado, `POST /restaurantes/{id}/analisis`. Si el local ya existe (409) avisa de que ya está dado de alta.
+
+Después se va a `/alta/analisis/:id` (S03 «Estudiando tu local»):
+
+- `AnalisisStore` (`features/analisis/analisis.store.ts`) pregunta a `GET /analisis/{id}` cada 3 s y para cuando el análisis termina (COMPLETADO, PARCIAL, ERROR o CANCELADO). Lo da el propio componente, así cada pantalla empieza de cero.
+- Se ve la lista de pasos, el «3 de 5» y «Quedan unos N min». Mientras corre, el navegador avisa antes de cerrar la pestaña.
+- Cancelar pide confirmación y llama a `POST /analisis/{id}/cancelar`.
+- Si se para (error o cancelado), solo se ven los pasos que terminaron. «Reanudar análisis» pide el local a `GET /restaurantes/mio`, lanza otro análisis y sigue ese.
+- Con COMPLETADO o PARCIAL pasa a `/ficha`. La ficha sigue siendo simulada hasta su issue.
+
 Los tipos de la API salen del contrato (`core/api/contrato.d.ts`). Si cambia `contrato/openapi.yaml`, se regeneran con `npm run tipos`.
 
 En local, `npm start` arranca con `proxy.conf.json`, que reenvía `/api` a la API desplegada en Vercel.
