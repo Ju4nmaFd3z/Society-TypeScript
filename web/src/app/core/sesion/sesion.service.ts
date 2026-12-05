@@ -16,11 +16,8 @@ interface SesionGuardada {
   caducaEn: number;
 }
 
-@Injectable({
-  providedIn: 'root',
-})
+@Injectable({ providedIn: 'root' })
 export class SesionService {
-
   private authApi = inject(AuthApi);
   private restaurantesApi = inject(RestauranteApi);
   private alta: boolean | null = null; // null = no se sabe, true = alta hecha, false = alta no hecha
@@ -39,7 +36,10 @@ export class SesionService {
   }
 
   rutaDeInicio(): string {
-    return this.altaCompletada() ? '/resumen' : '/alta/buscar'
+    if (this.altaCompletada()) {
+      return '/resumen';
+    }
+    return '/alta/buscar';
   }
 
   // Iniciar sesión y registro de una nueva cuenta.
@@ -49,6 +49,7 @@ export class SesionService {
     const sesion = await firstValueFrom(this.authApi.registro(email, contrasena));
     await this.guardarYCargarAlta(sesion);
   }
+
   async iniciarSesion(email: string, contrasena: string): Promise<void> {
     const sesion = await firstValueFrom(this.authApi.acceso(email, contrasena));
     await this.guardarYCargarAlta(sesion);
@@ -64,7 +65,13 @@ export class SesionService {
   // Si varias peticiones fallan a la vez, todas esperan a la misma renovación: así el
   // refreshToken se gasta una sola vez (la API da uno nuevo en cada renovación).
   renovar(): Promise<boolean> {
-    this.renovacion ??= this.pedirRenovacion().finally(() => (this.renovacion = null));
+    if (this.renovacion === null) {
+      this.renovacion = this.pedirRenovacion();
+      // Al terminar (bien o mal) se olvida, para que la próxima vez se renueve de nuevo
+      this.renovacion.finally(() => {
+        this.renovacion = null;
+      });
+    }
     return this.renovacion;
   }
 
@@ -84,11 +91,11 @@ export class SesionService {
 
   // Tras recargar hay token pero no sabemos el estado del alta
   async cargarAlta(): Promise<void> {
-    const r = await firstValueFrom(this.restaurantesApi.mio());
-    this.alta = r.altaEstado === 'COMPLETADA';
+    const mio = await firstValueFrom(this.restaurantesApi.mio());
+    this.alta = mio.altaEstado === 'COMPLETADA';
   }
 
-   completarAlta(): void {
+  completarAlta(): void {
     this.alta = true;
   }
 

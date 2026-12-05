@@ -10,37 +10,50 @@ function conToken(req: HttpRequest<unknown>, token: string): HttpRequest<unknown
   return req.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
 }
 
+// El token solo va en las peticiones a nuestra API, no en /datos/*.json ni en webs de terceros.
+// Las de /auth/ tampoco lo llevan: ahí un 401 significa «contraseña incorrecta» o
+// «refreshToken caducado», no «renueva la sesión».
+function necesitaToken(req: HttpRequest<unknown>): boolean {
+  const esDeLaApi = req.url.startsWith(API_URL);
+  const esDeAuth = req.url.startsWith(`${API_URL}/auth/`);
+  return esDeLaApi && !esDeAuth;
+}
+
+// 401 en una petición con token: el accessToken ha caducado
+function esSesionCaducada(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 401;
+}
+
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const sesion = inject(SesionService);
   const router = inject(Router);
 
-  // El token solo va en las peticiones a nuestra API, no en /datos/*.json ni en webs de terceros.
-  // Las de /auth/ tampoco lo llevan: ahí un 401 significa «contraseña incorrecta» o
-  // «refreshToken caducado», no «renueva la sesión».
-  const esDeLaApi = req.url.startsWith(API_URL) && !req.url.startsWith(`${API_URL}/auth/`);
   const token = sesion.token();
-  if (!esDeLaApi || token === null) {
+  if (!necesitaToken(req) || token === null) {
     return next(req);
   }
 
+  // Se renueva la sesión y la petición se repite UNA vez con el token nuevo.
+  // Si no se puede renovar, se borra la sesión y se vuelve a entrar.
+  const renovarYRepetir = (error: unknown) =>
+    from(sesion.renovar()).pipe(
+      switchMap((renovada) => {
+        const tokenNuevo = sesion.token();
+        if (renovada && tokenNuevo !== null) {
+          return next(conToken(req, tokenNuevo));
+        }
+        sesion.cerrarSesion();
+        router.navigateByUrl('/acceso');
+        return throwError(() => error);
+      }),
+    );
+
   return next(conToken(req, token)).pipe(
     catchError((error: unknown) => {
-      if (!(error instanceof HttpErrorResponse) || error.status !== 401) {
-        return throwError(() => error);
+      if (esSesionCaducada(error)) {
+        return renovarYRepetir(error);
       }
-
-      // El accessToken ha caducado: se renueva y la petición se repite UNA vez
-      return from(sesion.renovar()).pipe(
-        switchMap((renovada) => {
-          if (renovada) {
-            return next(conToken(req, sesion.token()!));
-          }
-          // No se ha podido renovar: se borra la sesión y se vuelve a entrar
-          sesion.cerrarSesion();
-          router.navigateByUrl('/acceso');
-          return throwError(() => error);
-        }),
-      );
+      return throwError(() => error);
     }),
   );
 };
