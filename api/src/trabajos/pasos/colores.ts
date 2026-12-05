@@ -29,39 +29,116 @@ interface DatosWeb {
     fuentes?: string[];
 }
 
-// Saca los colores de un valor CSS (#abc, #aabbcc o rgb()) como #AABBCC
+// Si dos colores se parecen menos que esto en sus tres canales, es un gris (o blanco o negro)
+const DIFERENCIA_MINIMA_DE_COLOR = 20;
+
+const SELECTOR_TITULO = /(^|[\s,>])h[1-3]\b/i;
+const SELECTOR_TEXTO = /(^|[\s,>])(body|html|p)\b/i;
+
+// Colores en hexadecimal (#abc, #aabbcc) y en rgb() / rgba()
+const COLOR_HEXADECIMAL = /#([0-9a-f]{3,8})\b/gi;
+const COLOR_RGB = /rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})/gi;
+
+// Un color tal como lo guardamos: #AABBCC
+type ColorHallado = {
+    hex: string;
+    origen: 'WEB' | 'IA';
+    editado: boolean;
+};
+
+// Saca los colores de un valor CSS, todos como #AABBCC
 function coloresDe(valor: string): string[] {
-    const hex = [...valor.matchAll(/#([0-9a-f]{3,8})\b/gi)].flatMap((m) => {
-        const h = m[1];
-        if (h.length === 3 || h.length === 4) {
-            return [`#${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}`.toUpperCase()];
+    const colores: string[] = [];
+
+    for (const encontrado of valor.matchAll(COLOR_HEXADECIMAL)) {
+        const hex = hexCompleto(encontrado[1]);
+        if (hex) {
+            colores.push(hex);
         }
-        return h.length === 6 || h.length === 8 ? [`#${h.slice(0, 6)}`.toUpperCase()] : [];
-    });
-    const rgb = [...valor.matchAll(/rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})/gi)].map(
-        (m) => '#' + [m[1], m[2], m[3]].map((n) => Math.min(255, Number(n)).toString(16).padStart(2, '0')).join('').toUpperCase(),
-    );
-    return [...hex, ...rgb];
+    }
+    for (const encontrado of valor.matchAll(COLOR_RGB)) {
+        colores.push(rgbAHex(Number(encontrado[1]), Number(encontrado[2]), Number(encontrado[3])));
+    }
+    return colores;
 }
 
-// Blancos, negros y grises no son el color de la marca
+// "abc" pasa a #AABBCC. Con 6 u 8 dígitos se queda con los 6 primeros (los 2 últimos son la transparencia).
+// Con cualquier otra cantidad de dígitos no es un color.
+function hexCompleto(digitos: string): string | undefined {
+    if (digitos.length === 3 || digitos.length === 4) {
+        const [rojo, verde, azul] = digitos;
+        return `#${rojo}${rojo}${verde}${verde}${azul}${azul}`.toUpperCase();
+    }
+    if (digitos.length === 6 || digitos.length === 8) {
+        return `#${digitos.slice(0, 6)}`.toUpperCase();
+    }
+    return undefined;
+}
+
+function rgbAHex(rojo: number, verde: number, azul: number): string {
+    return `#${aDosDigitos(rojo)}${aDosDigitos(verde)}${aDosDigitos(azul)}`.toUpperCase();
+}
+
+// 255 pasa a "ff" y 10 a "0a"
+function aDosDigitos(canal: number): string {
+    const limitado = Math.min(canal, 255);
+    return limitado.toString(16).padStart(2, '0');
+}
+
+// Blancos, negros y grises no son el color de la marca: sus tres canales casi no se diferencian
 function esGris(hex: string): boolean {
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-    return Math.max(r, g, b) - Math.min(r, g, b) < 20;
+    const rojo = parseInt(hex.slice(1, 3), 16);
+    const verde = parseInt(hex.slice(3, 5), 16);
+    const azul = parseInt(hex.slice(5, 7), 16);
+
+    const diferencia = Math.max(rojo, verde, azul) - Math.min(rojo, verde, azul);
+    return diferencia < DIFERENCIA_MINIMA_DE_COLOR;
+}
+
+function esColorDeMarca(hex: string): boolean {
+    return !esGris(hex) && !COLORES_WORDPRESS.has(hex);
 }
 
 // Primera tipografía del valor de font-family que no sea genérica ni una variable
 function familiaDe(valor: string): string | undefined {
-    return valor
-        .split(',')
-        .map((f) => f.replace(/["']/g, '').replace(/!important/i, '').trim())
-        .find((f) => f && !f.startsWith('var(') && !FUENTE_GENERICA.test(f));
+    for (const parte of valor.split(',')) {
+        const familia = parte.replace(/["']/g, '').replace(/!important/i, '').trim();
+        const esUtil = familia !== '' && !familia.startsWith('var(') && !FUENTE_GENERICA.test(familia);
+        if (esUtil) {
+            return familia;
+        }
+    }
+    return undefined;
+}
+
+function sumarPuntos(puntos: Map<string, number>, valor: string, cantidad: number): void {
+    for (const hex of coloresDe(valor)) {
+        puntos.set(hex, (puntos.get(hex) ?? 0) + cantidad);
+    }
+}
+
+function masPuntosPrimero(a: [string, number], b: [string, number]): number {
+    return b[1] - a[1];
+}
+
+// Los colores de marca con más puntos, hasta el máximo
+function mejoresColores(puntos: Map<string, number>): ColorHallado[] {
+    const colores: ColorHallado[] = [];
+
+    for (const [hex] of [...puntos].sort(masPuntosPrimero)) {
+        if (colores.length === MAX_COLORES) {
+            break;
+        }
+        if (esColorDeMarca(hex)) {
+            colores.push({ hex, origen: 'WEB', editado: false });
+        }
+    }
+    return colores;
 }
 
 // Lee el CSS y devuelve los colores con más puntos y las letras de títulos y texto
 export function analizarCss(css: string) {
     const puntos = new Map<string, number>();
-    const sumar = (hex: string, n: number) => puntos.set(hex, (puntos.get(hex) ?? 0) + n);
     let titulos: string | undefined;
     let texto: string | undefined;
 
@@ -71,76 +148,105 @@ export function analizarCss(css: string) {
         visit: 'Rule',
         enter(regla) {
             const selector = generate(regla.prelude);
-            const destacado = SELECTOR_DESTACADO.test(selector);
+            const esDestacado = SELECTOR_DESTACADO.test(selector);
 
-            regla.block.children.forEach((nodo) => {
-                if (nodo.type !== 'Declaration') return;
+            for (const nodo of regla.block.children) {
+                if (nodo.type !== 'Declaration') {
+                    continue;
+                }
+                const propiedad = nodo.property;
                 const valor = generate(nodo.value);
 
                 // Las variables --wp-* son los colores de ejemplo de WordPress, no los del local
-                if (nodo.property.startsWith('--wp-')) {
-                    return;
+                if (propiedad.startsWith('--wp-')) {
+                    continue;
                 }
-                if (nodo.property.startsWith('--')) {
-                    coloresDe(valor).forEach((c) => sumar(c, PUNTOS_VARIABLE));
-                } else if (PROPIEDADES_COLOR.includes(nodo.property)) {
-                    coloresDe(valor).forEach((c) => sumar(c, destacado ? PUNTOS_DESTACADO : PUNTOS_NORMAL));
-                } else if (nodo.property === 'font-family') {
+
+                if (propiedad.startsWith('--')) {
+                    sumarPuntos(puntos, valor, PUNTOS_VARIABLE);
+                } else if (PROPIEDADES_COLOR.includes(propiedad)) {
+                    sumarPuntos(puntos, valor, esDestacado ? PUNTOS_DESTACADO : PUNTOS_NORMAL);
+                } else if (propiedad === 'font-family') {
                     const familia = familiaDe(valor);
-                    if (/(^|[\s,>])h[1-3]\b/i.test(selector)) titulos ??= familia;
-                    if (/(^|[\s,>])(body|html|p)\b/i.test(selector)) texto ??= familia;
+                    if (SELECTOR_TITULO.test(selector) && titulos === undefined) {
+                        titulos = familia;
+                    }
+                    if (SELECTOR_TEXTO.test(selector) && texto === undefined) {
+                        texto = familia;
+                    }
                 }
-            });
+            }
         },
     });
 
-    const colores = [...puntos.entries()]
-        .filter(([hex]) => !esGris(hex) && !COLORES_WORDPRESS.has(hex))
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, MAX_COLORES)
-        .map(([hex]) => ({ hex, origen: 'WEB', editado: false }));
+    return { colores: mejoresColores(puntos), titulos, texto, hayColoresGrises: puntos.size > 0 };
+}
 
-    return { colores, titulos, texto, hayColoresGrises: puntos.size > 0 };
+// Lo que el paso 2 dejó guardado de la web (vacío si no llegó a guardar nada)
+async function datosDelPasoWeb(analisisId: string): Promise<DatosWeb> {
+    const pasoWeb = await prisma.paso_analisis.findUnique({
+        where: { analisis_id_orden: { analisis_id: analisisId, orden: 2 } },
+        select: { datos: true },
+    });
+    return (pasoWeb?.datos ?? {}) as DatosWeb;
+}
+
+// Descarga las hojas de estilo y las junta en un solo texto, con los <style> de la propia página.
+// Si una hoja no se puede leer, se sigue con las demás.
+async function juntarCss(web: DatosWeb): Promise<string> {
+    let css = web.estilos ?? '';
+
+    for (const hoja of web.css ?? []) {
+        try {
+            const descarga = await descargar(hoja);
+            if (descarga.estado === 200) {
+                css += `\n${descarga.cuerpo.toString('utf-8')}`;
+            }
+        } catch {
+            // esa hoja no se pudo leer
+        }
+    }
+    return css;
+}
+
+// Letras de títulos y de texto. Si el CSS no las dice, se usan las de Google Fonts que cargaba la web.
+function tipografiasDe(analisis: ReturnType<typeof analizarCss>, fuentesDeGoogle: string[]): Prisma.InputJsonObject[] {
+    const titulos = analisis.titulos ?? fuentesDeGoogle[0];
+    const texto = analisis.texto ?? fuentesDeGoogle[1] ?? fuentesDeGoogle[0];
+
+    const tipografias: Prisma.InputJsonObject[] = [];
+    if (titulos) {
+        tipografias.push({ rol: 'TITULOS', familia: titulos, origen: 'WEB' });
+    }
+    if (texto) {
+        tipografias.push({ rol: 'TEXTO', familia: texto, origen: 'WEB' });
+    }
+    return tipografias;
+}
+
+// El texto que ve el usuario en este paso
+function describir(colores: Prisma.InputJsonObject[], tipografias: Prisma.InputJsonObject[], motivoSinColores: string): string {
+    if (colores.length === 0) {
+        return `${motivoSinColores}; ${tipografias.length} letras`;
+    }
+    const deDonde = colores[0].origen === 'IA' ? 'del logo' : 'de la web';
+    return `${colores.length} colores ${deDonde} y ${tipografias.length} letras`;
 }
 
 // Paso 4: colores y letras. Primero se leen del CSS de la web (lo que dejó el paso 2):
 // cada color suma puntos según dónde aparece y se guardan los 6 con más puntos.
 // Si el CSS no da colores de marca, se le pregunta a Gemini mirando el logo.
 export async function pasoColores(analisisId: string, restauranteId: string): Promise<ResultadoPaso> {
-    const pasoWeb = await prisma.paso_analisis.findUnique({
-        where: { analisis_id_orden: { analisis_id: analisisId, orden: 2 } },
-        select: { datos: true },
-    });
-    const web = (pasoWeb?.datos ?? {}) as DatosWeb;
-    const hojas = web.css ?? [];
+    const web = await datosDelPasoWeb(analisisId);
 
-    if (hojas.length === 0 && !web.estilos && !web.logo) {
+    const hayHojas = (web.css ?? []).length > 0;
+    if (!hayHojas && !web.estilos && !web.logo) {
         return { estado: 'OMITIDO', detalle: 'La web no tiene estilos ni logo que leer' };
     }
 
-    // Se descargan los CSS y se juntan en uno solo (con los <style> de la página).
-    // Si uno falla, se sigue con los demás.
-    let css = web.estilos ?? '';
-    for (const hoja of hojas) {
-        try {
-            const r = await descargar(hoja);
-            css += r.estado === 200 ? `\n${r.cuerpo.toString('utf-8')}` : '';
-        } catch {
-            // esa hoja no se pudo leer
-        }
-    }
-
-    const analisis = analizarCss(css);
+    const analisis = analizarCss(await juntarCss(web));
     let colores: Prisma.InputJsonObject[] = analisis.colores;
-
-    // Si el CSS no dice la letra, se usan las de Google Fonts que cargaba la web
-    const fuentes = web.fuentes ?? [];
-    const titulos = analisis.titulos ?? fuentes[0];
-    const texto = analisis.texto ?? fuentes[1] ?? fuentes[0];
-    let tipografias: Prisma.InputJsonObject[] = [
-        titulos && { rol: 'TITULOS', familia: titulos, origen: 'WEB' },
-        texto && { rol: 'TEXTO', familia: texto, origen: 'WEB' },
-    ].filter(Boolean) as Prisma.InputJsonObject[];
+    let tipografias = tipografiasDe(analisis, web.fuentes ?? []);
 
     // Sin colores en el CSS: se mira el logo con Gemini
     if (colores.length === 0 && web.logo) {
@@ -154,18 +260,17 @@ export async function pasoColores(analisisId: string, restauranteId: string): Pr
     }
 
     // Sin colores de marca: o la web es en blanco y negro, o ni el CSS ni el logo decían ninguno
-    const sinColores = analisis.hayColoresGrises ? 'Web en blanco y negro, sin colores de marca' : 'No se encontraron colores en la web';
+    const motivoSinColores = analisis.hayColoresGrises ? 'Web en blanco y negro, sin colores de marca' : 'No se encontraron colores en la web';
 
     if (colores.length === 0 && tipografias.length === 0) {
-        return { estado: 'OMITIDO', detalle: sinColores };
+        return { estado: 'OMITIDO', detalle: motivoSinColores };
     }
 
     await guardarEnFicha(restauranteId, colores, tipografias);
 
-    const deDonde = colores[0]?.origen === 'IA' ? 'del logo' : 'de la web';
     return {
         estado: 'HECHO',
-        detalle: colores.length > 0 ? `${colores.length} colores ${deDonde} y ${tipografias.length} letras` : `${sinColores}; ${tipografias.length} letras`,
+        detalle: describir(colores, tipografias, motivoSinColores),
         datos: { colores, tipografias },
     };
 }

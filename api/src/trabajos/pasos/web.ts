@@ -29,8 +29,10 @@ function perfilDe(enlace: URL, dominio: 'instagram.com' | 'tiktok.com'): string 
     if (NO_PERFIL.test(enlace.pathname)) {
         return undefined;
     }
-    const usuario = enlace.pathname.split('/').filter(Boolean)[0]?.replace(/^@/, '');
-    return usuario && /^[a-z0-9._]{1,30}$/i.test(usuario) ? usuario : undefined;
+    const primerTramo = enlace.pathname.split('/').find((tramo) => tramo !== '');
+    const usuario = primerTramo?.replace(/^@/, '');
+    const esUsuarioValido = usuario !== undefined && /^[a-z0-9._]{1,30}$/i.test(usuario);
+    return esUsuarioValido ? usuario : undefined;
 }
 
 // Busca el logo en cascada: primero una imagen con «logo» en la cabecera y luego
@@ -57,6 +59,192 @@ function soloSiEsTelefono(texto: string): boolean {
     return cifras >= 9 && cifras <= 15;
 }
 
+// Convierte un enlace relativo en absoluto (con la dirección de la página), o undefined si no sirve
+export function urlAbsoluta(ruta: string | undefined, paginaUrl: string): string | undefined {
+    if (!ruta) {
+        return undefined;
+    }
+    try {
+        return new URL(ruta, paginaUrl).toString();
+    } catch {
+        return undefined;
+    }
+}
+
+// Texto: título, descripción y encabezados. Los párrafos solo si falta texto.
+// Se limpian los espacios y se quitan los vacíos y los repetidos.
+export function textoDeLaPagina($: cheerio.CheerioAPI): string {
+    const trozos: (string | undefined)[] = [
+        $('title').first().text(),
+        $('meta[name="description"]').attr('content'),
+        $('meta[property="og:description"]').attr('content'),
+    ];
+    $('h1, h2, h3').each((_, el) => {
+        trozos.push($(el).text());
+    });
+
+    const hayPocoTexto = trozos.join('').length < 300;
+    if (hayPocoTexto) {
+        $('p').each((_, el) => {
+            trozos.push($(el).text());
+        });
+    }
+
+    const sinRepetidos = new Set<string>();
+    for (const trozo of trozos) {
+        const limpio = (trozo ?? '').replace(/\s+/g, ' ').trim();
+        if (limpio !== '') {
+            sinRepetidos.add(limpio);
+        }
+    }
+    return [...sinRepetidos].join('\n').slice(0, MAX_TEXTO);
+}
+
+// Lo que se encuentra en los enlaces de la web: el primero de cada tipo
+export interface Contactos {
+    instagram?: string;
+    tiktok?: string;
+    telefono?: string;
+    whatsapp?: string;
+}
+
+function abrirEnlace(href: string, paginaUrl: string): URL | undefined {
+    try {
+        return new URL(href, paginaUrl);
+    } catch {
+        return undefined; // javascript:..., enlace roto
+    }
+}
+
+// Teléfono de un enlace tel:+34 600 111 222, o undefined si no lo es
+function telefonoDe(enlace: URL): string | undefined {
+    if (enlace.protocol !== 'tel:' || !soloSiEsTelefono(enlace.pathname)) {
+        return undefined;
+    }
+    try {
+        return decodeURIComponent(enlace.pathname).trim();
+    } catch {
+        return undefined; // tel mal escrito
+    }
+}
+
+// wa.me/34600111222 o api.whatsapp.com/send?phone=34600111222 (los enlaces de compartir no llevan número)
+function whatsappDe(enlace: URL): string | undefined {
+    let numero = '';
+    if (enlace.hostname === 'wa.me') {
+        numero = enlace.pathname;
+    } else if (enlace.hostname === 'api.whatsapp.com') {
+        numero = enlace.searchParams.get('phone') ?? '';
+    }
+    return soloSiEsTelefono(numero) ? `+${numero.replace(/\D/g, '')}` : undefined;
+}
+
+// Redes y contacto: se recorren los enlaces y se guarda el primero de cada tipo
+export function contactosDe($: cheerio.CheerioAPI, paginaUrl: string): Contactos {
+    const contactos: Contactos = {};
+
+    $('a[href]').each((_, el) => {
+        const enlace = abrirEnlace($(el).attr('href')!, paginaUrl);
+        if (!enlace) {
+            return;
+        }
+        contactos.instagram ||= perfilDe(enlace, 'instagram.com');
+        contactos.tiktok ||= perfilDe(enlace, 'tiktok.com');
+        contactos.telefono ||= telefonoDe(enlace);
+        contactos.whatsapp ||= whatsappDe(enlace);
+    });
+    return contactos;
+}
+
+async function guardarContactos(restauranteId: string, contactos: Contactos): Promise<void> {
+    if (contactos.instagram) {
+        await guardarCanalSiFalta(restauranteId, 'INSTAGRAM', `@${contactos.instagram}`, 'WEB');
+    }
+    if (contactos.tiktok) {
+        await guardarCanalSiFalta(restauranteId, 'TIKTOK', `@${contactos.tiktok}`, 'WEB');
+    }
+    if (contactos.telefono) {
+        await guardarCanalSiFalta(restauranteId, 'TELEFONO', contactos.telefono, 'WEB');
+    }
+    if (contactos.whatsapp) {
+        await guardarCanalSiFalta(restauranteId, 'WHATSAPP', contactos.whatsapp, 'WEB');
+    }
+}
+
+// Direcciones de todas las hojas de estilo que enlaza la página
+function hojasDeEstilo($: cheerio.CheerioAPI, paginaUrl: string): string[] {
+    const hojas: string[] = [];
+    $('link[rel="stylesheet"]').each((_, el) => {
+        const hoja = urlAbsoluta($(el).attr('href'), paginaUrl);
+        if (hoja) {
+            hojas.push(hoja);
+        }
+    });
+    return hojas;
+}
+
+// CSS de la propia web: sin Google Fonts ni librerías de iconos, primero los que parecen
+// del diseño de la web y como máximo MAX_CSS.
+export function cssPropios(hojas: string[]): string[] {
+    const propias = hojas.filter((hoja) => !hoja.includes('fonts.googleapis.com') && !CSS_IGNORADO.test(hoja));
+    const delDiseno = propias.filter((hoja) => CSS_PRINCIPAL.test(hoja));
+    const otras = propias.filter((hoja) => !CSS_PRINCIPAL.test(hoja));
+    return [...delDiseno, ...otras].slice(0, MAX_CSS);
+}
+
+// Nombres de las fuentes que pide la web a Google Fonts, sin repetir:
+// fonts.googleapis.com/css?family=Playfair+Display:700|Lato  →  ["Playfair Display", "Lato"]
+export function fuentesDeGoogle(hojas: string[]): string[] {
+    const fuentes = new Set<string>();
+
+    for (const hoja of hojas) {
+        if (!hoja.includes('fonts.googleapis.com')) {
+            continue;
+        }
+        for (const familias of new URL(hoja).searchParams.getAll('family')) {
+            for (const familia of familias.split('|')) {
+                const nombre = familia.split(':')[0].replace(/\+/g, ' ');
+                fuentes.add(nombre);
+            }
+        }
+    }
+    return [...fuentes];
+}
+
+// Qué imagen de marca se ha encontrado, para el texto del paso
+function describirImagen(logo: string | undefined, icono: string | undefined, svgIncrustado: boolean): string | undefined {
+    if (logo) {
+        return 'logo';
+    }
+    if (icono) {
+        return svgIncrustado ? 'solo el icono (el logo está dentro de la página)' : 'icono';
+    }
+    return svgIncrustado ? 'logo dentro de la página (no se puede usar)' : undefined;
+}
+
+// Aviso para el usuario cuando la web no se ha podido leer entera o bien
+function notaDeLaWeb(truncada: boolean, texto: string, $: cheerio.CheerioAPI): string | undefined {
+    if (truncada) {
+        return 'La web pesa más de 2 MB y solo se ha leído el principio';
+    }
+    if (texto.length < 200 && $('script[src]').length > 3) {
+        return 'La web se carga con JavaScript y hay poco que leer';
+    }
+    return undefined;
+}
+
+// Descarga la página. Si la dirección con ruta da error (404...), se prueba la portada del sitio.
+async function descargarPagina(direccion: string) {
+    const pagina = await descargar(direccion);
+
+    const url = new URL(pagina.url);
+    const fallaConRuta = pagina.estado >= 400 && pagina.estado < 500 && url.pathname !== '/';
+    if (fallaConRuta && (await robotsPermite(url.origin))) {
+        return descargar(url.origin);
+    }
+    return pagina;
+}
+
 // Paso 2: lee la web del local (la de su canal WEB): texto, redes, logo y CSS.
 export async function pasoWeb(restauranteId: string): Promise<ResultadoPaso> {
     const canal = await prisma.canal.findFirst({
@@ -66,21 +254,11 @@ export async function pasoWeb(restauranteId: string): Promise<ResultadoPaso> {
     if (!canal) {
         return { estado: 'OMITIDO', detalle: 'El local no tiene web' };
     }
-
     if (!(await robotsPermite(canal.valor))) {
         return { estado: 'OMITIDO', detalle: 'La web no permite que la lean (robots.txt)' };
     }
 
-    let pagina = await descargar(canal.valor);
-
-    // Si la dirección con ruta da error (404...), se prueba la portada del sitio
-    const origen = new URL(pagina.url).origin;
-    if (pagina.estado >= 400 && pagina.estado < 500 && new URL(pagina.url).pathname !== '/') {
-        if (await robotsPermite(origen)) {
-            pagina = await descargar(origen);
-        }
-    }
-
+    const pagina = await descargarPagina(canal.valor);
     if (pagina.estado >= 500) {
         throw new Error(`La web respondió ${pagina.estado}`);
     }
@@ -89,109 +267,47 @@ export async function pasoWeb(restauranteId: string): Promise<ResultadoPaso> {
     }
 
     const $ = cheerio.load(pagina.cuerpo.toString('utf-8'));
-    const absoluta = (ruta?: string) => {
-        try {
-            return ruta ? new URL(ruta, pagina.url).toString() : undefined;
-        } catch {
-            return undefined;
-        }
-    };
 
-    // Texto: título, descripción y encabezados. Los párrafos solo si falta texto.
-    const trozos = [
-        $('title').first().text(),
-        $('meta[name="description"]').attr('content'),
-        $('meta[property="og:description"]').attr('content'),
-        ...$('h1, h2, h3').map((_, el) => $(el).text()).get(),
-    ];
-    if (trozos.join('').length < 300) {
-        trozos.push(...$('p').map((_, el) => $(el).text()).get());
-    }
-    const texto = [...new Set(trozos.map((t) => t?.replace(/\s+/g, ' ').trim()).filter(Boolean))]
-        .join('\n')
-        .slice(0, MAX_TEXTO);
+    const texto = textoDeLaPagina($);
+    const contactos = contactosDe($, pagina.url);
+    await guardarContactos(restauranteId, contactos);
 
-    // Redes y contacto: se recorren los enlaces y se guarda el primero de cada tipo
-    let instagram: string | undefined;
-    let tiktok: string | undefined;
-    let telefono: string | undefined;
-    let whatsapp: string | undefined;
-    $('a[href]').each((_, el) => {
-        try {
-            const enlace = new URL($(el).attr('href')!, pagina.url);
-            instagram ??= perfilDe(enlace, 'instagram.com');
-            tiktok ??= perfilDe(enlace, 'tiktok.com');
-
-            if (enlace.protocol === 'tel:' && soloSiEsTelefono(enlace.pathname)) {
-                telefono ??= decodeURIComponent(enlace.pathname).trim();
-            }
-            // wa.me/34600111222 o api.whatsapp.com/send?phone=34600111222 (los enlaces de compartir no llevan número)
-            const numero = enlace.hostname === 'wa.me' ? enlace.pathname : enlace.hostname === 'api.whatsapp.com' ? enlace.searchParams.get('phone') ?? '' : '';
-            if (soloSiEsTelefono(numero)) {
-                whatsapp ??= `+${numero.replace(/\D/g, '')}`;
-            }
-        } catch {
-            // enlace roto (javascript:..., tel mal escrito): se ignora
-        }
-    });
-    if (instagram) {
-        await guardarCanalSiFalta(restauranteId, 'INSTAGRAM', `@${instagram}`, 'WEB');
-    }
-    if (tiktok) {
-        await guardarCanalSiFalta(restauranteId, 'TIKTOK', `@${tiktok}`, 'WEB');
-    }
-    if (telefono) {
-        await guardarCanalSiFalta(restauranteId, 'TELEFONO', telefono, 'WEB');
-    }
-    if (whatsapp) {
-        await guardarCanalSiFalta(restauranteId, 'WHATSAPP', whatsapp, 'WEB');
-    }
-
-    // CSS de la propia web (sin librerías de iconos) y fuentes de Google Fonts
-    const hojas = $('link[rel="stylesheet"]').map((_, el) => absoluta($(el).attr('href'))).get().filter(Boolean) as string[];
-    const propias = hojas.filter((h) => !h.includes('fonts.googleapis.com') && !CSS_IGNORADO.test(h));
-    const css = [...propias.filter((h) => CSS_PRINCIPAL.test(h)), ...propias.filter((h) => !CSS_PRINCIPAL.test(h))].slice(0, MAX_CSS);
-    const fuentes = hojas
-        .filter((h) => h.includes('fonts.googleapis.com'))
-        .flatMap((h) => new URL(h).searchParams.getAll('family'))
-        .flatMap((f) => f.split('|'))
-        .map((f) => f.split(':')[0].replace(/\+/g, ' '));
-
+    const hojas = hojasDeEstilo($, pagina.url);
+    const css = cssPropios(hojas);
+    const fuentes = fuentesDeGoogle(hojas);
     // Los <style> de la propia página: son CSS que ya tenemos, sin descargar nada más
     const estilos = $('style').map((_, el) => $(el).text()).get().join('\n').slice(0, MAX_ESTILOS);
 
     const hallado = buscarLogo($);
-    const logo = absoluta(hallado.logo);
-    const icono = absoluta(hallado.icono);
+    const logo = urlAbsoluta(hallado.logo, pagina.url);
+    const icono = urlAbsoluta(hallado.icono, pagina.url);
+    const imagen = describirImagen(logo, icono, hallado.svgIncrustado);
 
-    let imagen: string | undefined;
-    if (logo) {
-        imagen = 'logo';
-    } else if (icono) {
-        imagen = hallado.svgIncrustado ? 'solo el icono (el logo está dentro de la página)' : 'icono';
-    } else if (hallado.svgIncrustado) {
-        imagen = 'logo dentro de la página (no se puede usar)';
+    // Lo que se ha encontrado, para el texto del paso
+    const encontrado: string[] = [];
+    if (texto) {
+        encontrado.push('texto');
+    }
+    if (imagen) {
+        encontrado.push(imagen);
+    }
+    if (contactos.instagram || contactos.tiktok) {
+        encontrado.push('redes');
+    }
+    if (contactos.telefono || contactos.whatsapp) {
+        encontrado.push('contacto');
+    }
+    if (css.length > 0 || estilos) {
+        encontrado.push('estilos');
     }
 
-    const encontrado = [
-        texto && 'texto',
-        imagen,
-        (instagram || tiktok) && 'redes',
-        (telefono || whatsapp) && 'contacto',
-        (css.length > 0 || estilos) && 'estilos',
-    ].filter(Boolean);
-
-    // Notas para el usuario cuando la web no se ha podido leer entera o bien
-    const notas = [];
-    if (pagina.truncado) {
-        notas.push('La web pesa más de 2 MB y solo se ha leído el principio');
-    } else if (texto.length < 200 && $('script[src]').length > 3) {
-        notas.push('La web se carga con JavaScript y hay poco que leer');
-    }
+    const resumen = encontrado.length > 0 ? encontrado.join(', ') : 'sin contenido útil';
+    const nota = notaDeLaWeb(pagina.truncado, texto, $);
+    const detalle = nota ? `Web leída: ${resumen}. ${nota}` : `Web leída: ${resumen}`;
 
     return {
         estado: 'HECHO',
-        detalle: `Web leída: ${encontrado.join(', ') || 'sin contenido útil'}${notas.length > 0 ? `. ${notas[0]}` : ''}`,
-        datos: { url: pagina.url, texto, logo: logo ?? icono ?? null, css, estilos, fuentes: [...new Set(fuentes)] },
+        detalle,
+        datos: { url: pagina.url, texto, logo: logo ?? icono ?? null, css, estilos, fuentes },
     };
 }
