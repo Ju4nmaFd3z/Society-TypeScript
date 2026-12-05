@@ -6,9 +6,9 @@ import { CampoCristalComponent } from '../../../shared/ui/campo-cristal/campo-cr
 import { CasillaComponent } from '../../../shared/ui/casilla/casilla.component';
 import { ChipComponent } from '../../../shared/ui/chip/chip.component';
 import { TarjetaCristalComponent } from '../../../shared/ui/tarjeta-cristal/tarjeta-cristal.component';
-import { AltaSimuladaService, ResultadoAlta, TipoLocal } from '../alta-simulada.service';
+import { AltaService, ResultadoAlta, TipoLocal } from '../alta.service';
 
-// S02M · Alta manual, para el local que no aparece en Google Maps (con el alta simulada)
+// S02M · Alta manual, para el local que no aparece en Google Maps
 @Component({
   selector: 'app-manual',
   imports: [
@@ -46,7 +46,7 @@ export class ManualComponent {
   });
 
   constructor(
-    private alta: AltaSimuladaService,
+    private alta: AltaService,
     private router: Router,
   ) {}
 

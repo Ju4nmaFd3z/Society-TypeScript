@@ -1,16 +1,19 @@
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { SesionService } from '../../../core/sesion/sesion.service';
-import { AltaSimuladaService } from '../alta-simulada.service';
+import { of } from 'rxjs';
+import { AltaService, ResultadoAlta } from '../alta.service';
 import { ManualComponent } from './manual.component';
 
 describe('ManualComponent', () => {
+  let resultado: ResultadoAlta;
+  let crear: jasmine.Spy;
+
   beforeEach(() => {
+    resultado = { tipo: 'creado', id: 'analisis-1' };
+    crear = jasmine.createSpy('crear').and.callFake(() => of(resultado));
     // Router con una ruta que lo acepta todo, para que la navegación no falle
     TestBed.configureTestingModule({
-      providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([{ path: '**', children: [] }]), { provide: AltaService, useValue: { crear } }],
     });
   });
 
@@ -51,18 +54,14 @@ describe('ManualComponent', () => {
     expect(manual.guardando).toBeFalse();
   });
 
-  it('recorta los espacios, guarda el Instagram sin @ y en minúsculas y va al análisis', fakeAsync(() => {
-    const crear = spyOn(TestBed.inject(AltaSimuladaService), 'crear').and.callThrough();
+  it('recorta los espacios, guarda el Instagram sin @ y en minúsculas y va al análisis', () => {
     const navegar = spyOn(TestBed.inject(Router), 'navigateByUrl');
     const fixture = TestBed.createComponent(ManualComponent);
     const manual = fixture.componentInstance;
 
     rellenar(manual);
     manual.guardar();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('button[type="submit"]').disabled).toBeTrue();
 
-    tick(500);
     expect(crear).toHaveBeenCalledWith({
       origen: 'MANUAL',
       nombre: 'Bar La Esquina',
@@ -73,19 +72,18 @@ describe('ManualComponent', () => {
       instagram: 'bar.laesquina',
       declaraGestor: true,
     });
-    expect(navegar.calls.mostRecent().args[0]).toMatch(/^\/alta\/analisis\/.+/);
-  }));
+    expect(navegar).toHaveBeenCalledWith('/alta/analisis/analisis-1');
+  });
 
-  it('si la cuenta ya tiene local avisa con «Ya tienes un local»', fakeAsync(() => {
-    TestBed.inject(SesionService).completarAlta();
+  it('si la cuenta ya tiene local avisa con «Ya tienes un local»', () => {
+    resultado = { tipo: 'duplicado' };
     const fixture = TestBed.createComponent(ManualComponent);
     const manual = fixture.componentInstance;
 
     rellenar(manual);
     manual.guardar();
-    tick(500);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Ya tienes un local.');
-  }));
+  });
 });

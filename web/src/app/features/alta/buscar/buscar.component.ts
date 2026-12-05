@@ -8,7 +8,7 @@ import { EstadoCargandoComponent } from '../../../shared/ui/estado-cargando/esta
 import { EstadoErrorComponent } from '../../../shared/ui/estado-error/estado-error.component';
 import { EstadoVacioComponent } from '../../../shared/ui/estado-vacio/estado-vacio.component';
 import { TarjetaCristalComponent } from '../../../shared/ui/tarjeta-cristal/tarjeta-cristal.component';
-import { AltaSimuladaService, LugarRespuesta, ResultadoAlta } from '../alta-simulada.service';
+import { AltaService, LugarRespuesta, ResultadoAlta } from '../alta.service';
 
 type Estado =
   | { tipo: 'inicial' }
@@ -17,7 +17,7 @@ type Estado =
   | { tipo: 'error' }
   | { tipo: 'conDatos'; resultados: LugarRespuesta[]; nextPageToken?: string; cargandoMas: boolean };
 
-// S02 · Busca tu local (con datos simulados)
+// S02 · Busca tu local
 @Component({
   selector: 'app-buscar',
   imports: [
@@ -51,7 +51,7 @@ export class BuscarComponent {
   private textoBuscado = '';
 
   constructor(
-    private alta: AltaSimuladaService,
+    private alta: AltaService,
     private router: Router,
   ) {}
 
