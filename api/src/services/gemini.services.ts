@@ -32,8 +32,8 @@ const URL_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 // Modelo fijo: si se cambia aquí, cambia para todos los locales a la vez
 const MODELO = 'gemini-4-hydrogen';
 
-// 'high' tarda bastante más y puede pasarse de ESPERA_MAXIMA_MS
-const NIVEL_RAZONAMIENTO = 'medium';
+// En las pruebas, 'medium' tardó 99 s y 'low' 6,5 s con un resultado igual de útil
+const NIVEL_RAZONAMIENTO = 'low';
 
 // La fase tiene que caber en la función de Vercel, que se corta a los 300 s
 const ESPERA_MAXIMA_MS = 60_000;
