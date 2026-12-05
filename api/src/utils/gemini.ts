@@ -23,6 +23,14 @@ interface RespuestaGemini {
     candidates?: { content?: { parts?: { text?: string }[] } }[];
 }
 
+// Gemini puede proponer varias respuestas (candidates), cada una en trozos (parts).
+// Con una pregunta sencilla basta con el primer trozo de la primera.
+function textoDeLaRespuesta(cuerpo: RespuestaGemini): string | undefined {
+    const primeraRespuesta = cuerpo.candidates?.[0];
+    const primerTrozo = primeraRespuesta?.content?.parts?.[0];
+    return primerTrozo?.text;
+}
+
 // Hace la pregunta y devuelve la respuesta ya validada con el esquema (zod).
 // Si Gemini falla o contesta algo raro, lanza un error: el trabajo lo reintentará.
 export async function preguntarAGemini<T>(pregunta: string, esquema: z.ZodType<T>, imagen?: Imagen): Promise<T> {
@@ -45,7 +53,7 @@ export async function preguntarAGemini<T>(pregunta: string, esquema: z.ZodType<T
     }
 
     const cuerpo = (await respuesta.json()) as RespuestaGemini;
-    const texto = cuerpo.candidates?.[0]?.content?.parts?.[0]?.text;
+    const texto = textoDeLaRespuesta(cuerpo);
     if (!texto) {
         throw new Error('Gemini no devolvió ninguna respuesta');
     }
