@@ -4,14 +4,29 @@ import { Observable, catchError, map, of, switchMap } from 'rxjs';
 import { API_URL } from '../../core/api/api.config';
 import { ErrorSociety } from '../../core/api/error-society';
 
+export interface Atribucion {
+  nombre: string;
+  uri?: string;
+}
+
+// name es una referencia de Google, no una URL: la URL se pide aparte a /places/photo
+export interface FotoLugar {
+  name: string;
+  atribuciones: Atribucion[];
+}
+
 export interface LugarRespuesta {
   placeId: string;
   nombre: string;
   direccion?: string;
   valoracion?: number;
   numResenas?: number;
-  fotos?: { name: string; atribuciones: { nombre: string; uri?: string }[] }[];
+  fotos?: FotoLugar[];
 }
+
+// Cada foto es una llamada más a Google (y se paga): con 3 por local basta para reconocerlo
+const FOTOS_POR_LOCAL = 3;
+const ANCHO_DE_FOTO = 400;
 
 export interface BusquedaRespuesta {
   resultados: LugarRespuesta[];
@@ -51,7 +66,15 @@ export class AltaService {
       params['pageToken'] = pageToken;
     }
 
-    return this.http.get<BusquedaRespuesta>(`${API_URL}/places/search`, { params }).pipe(map(sinFotos));
+    return this.http.get<BusquedaRespuesta>(`${API_URL}/places/search`, { params }).pipe(map(conTresFotos));
+  }
+
+  // La URL de una foto para pintarla en un <img>. Caduca, así que no se guarda.
+  urlDeFoto(name: string): Observable<string> {
+    const params = { name, maxWidthPx: ANCHO_DE_FOTO };
+    return this.http
+      .get<{ photoUri: string }>(`${API_URL}/places/photo`, { params })
+      .pipe(map((respuesta) => respuesta.photoUri));
   }
 
   // Crea el local y, justo después, lanza su análisis. Devuelve el id del análisis.
@@ -68,10 +91,9 @@ export class AltaService {
   }
 }
 
-// La foto de Google es una referencia, no una URL, y pedirla necesita otra llamada
-// por cada tarjeta: de momento las tarjetas salen sin foto.
-function sinFotos(respuesta: BusquedaRespuesta): BusquedaRespuesta {
-  const resultados = respuesta.resultados.map((lugar) => ({ ...lugar, fotos: undefined }));
+// La API manda hasta 5 fotos por local; la tarjeta solo enseña las 3 primeras
+function conTresFotos(respuesta: BusquedaRespuesta): BusquedaRespuesta {
+  const resultados = respuesta.resultados.map((lugar) => ({ ...lugar, fotos: lugar.fotos?.slice(0, FOTOS_POR_LOCAL) }));
   return { ...respuesta, resultados };
 }
 

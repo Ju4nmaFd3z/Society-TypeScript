@@ -9,6 +9,7 @@ import { EstadoErrorComponent } from '../../../shared/ui/estado-error/estado-err
 import { EstadoVacioComponent } from '../../../shared/ui/estado-vacio/estado-vacio.component';
 import { TarjetaCristalComponent } from '../../../shared/ui/tarjeta-cristal/tarjeta-cristal.component';
 import { AltaService, LugarRespuesta, ResultadoAlta } from '../alta.service';
+import { FotosLugarComponent } from './fotos-lugar/fotos-lugar.component';
 
 type Estado =
   | { tipo: 'inicial' }
@@ -29,6 +30,7 @@ type Estado =
     EstadoCargandoComponent,
     EstadoErrorComponent,
     EstadoVacioComponent,
+    FotosLugarComponent,
     TarjetaCristalComponent,
   ],
   templateUrl: './buscar.component.html',
