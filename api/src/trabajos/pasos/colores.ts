@@ -2,6 +2,7 @@ import { parse, walk, generate } from 'css-tree';
 import { prisma } from '../../db/prisma.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { descargar } from '../../utils/web-segura.js';
+import { leerLogoConGemini } from './logo-gemini.js';
 import type { ResultadoPaso } from './tipos.js';
 
 const MAX_COLORES = 6;
@@ -22,6 +23,7 @@ const PROPIEDADES_COLOR = ['color', 'background', 'background-color', 'border-co
 const FUENTE_GENERICA = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-[a-z-]+|inherit|initial|unset|-apple-system|blinkmacsystemfont|segoe ui|roboto|arial|helvetica|helvetica neue|times new roman|georgia|verdana|tahoma)$/i;
 
 interface DatosWeb {
+    logo?: string | null; // URL del logo (o del icono) que encontró el paso 2
     css?: string[];
     estilos?: string; // los <style> de la propia página
     fuentes?: string[];
@@ -101,8 +103,9 @@ export function analizarCss(css: string) {
     return { colores, titulos, texto, hayColoresGrises: puntos.size > 0 };
 }
 
-// Paso 4: colores y letras a partir del CSS de la web (lo que dejó el paso 2).
-// Cada color suma puntos según dónde aparece y se guardan los 6 con más puntos.
+// Paso 4: colores y letras. Primero se leen del CSS de la web (lo que dejó el paso 2):
+// cada color suma puntos según dónde aparece y se guardan los 6 con más puntos.
+// Si el CSS no da colores de marca, se le pregunta a Gemini mirando el logo.
 export async function pasoColores(analisisId: string, restauranteId: string): Promise<ResultadoPaso> {
     const pasoWeb = await prisma.paso_analisis.findUnique({
         where: { analisis_id_orden: { analisis_id: analisisId, orden: 2 } },
@@ -111,8 +114,8 @@ export async function pasoColores(analisisId: string, restauranteId: string): Pr
     const web = (pasoWeb?.datos ?? {}) as DatosWeb;
     const hojas = web.css ?? [];
 
-    if (hojas.length === 0 && !web.estilos) {
-        return { estado: 'OMITIDO', detalle: 'La web no tiene estilos que leer' };
+    if (hojas.length === 0 && !web.estilos && !web.logo) {
+        return { estado: 'OMITIDO', detalle: 'La web no tiene estilos ni logo que leer' };
     }
 
     // Se descargan los CSS y se juntan en uno solo (con los <style> de la página).
@@ -127,19 +130,31 @@ export async function pasoColores(analisisId: string, restauranteId: string): Pr
         }
     }
 
-    const { colores, titulos: tituloCss, texto: textoCss, hayColoresGrises } = analizarCss(css);
+    const analisis = analizarCss(css);
+    let colores: Prisma.InputJsonObject[] = analisis.colores;
 
     // Si el CSS no dice la letra, se usan las de Google Fonts que cargaba la web
     const fuentes = web.fuentes ?? [];
-    const titulos = tituloCss ?? fuentes[0];
-    const texto = textoCss ?? fuentes[1] ?? fuentes[0];
-    const tipografias = [
+    const titulos = analisis.titulos ?? fuentes[0];
+    const texto = analisis.texto ?? fuentes[1] ?? fuentes[0];
+    let tipografias: Prisma.InputJsonObject[] = [
         titulos && { rol: 'TITULOS', familia: titulos, origen: 'WEB' },
         texto && { rol: 'TEXTO', familia: texto, origen: 'WEB' },
     ].filter(Boolean) as Prisma.InputJsonObject[];
 
-    // Sin colores de marca: o la web es en blanco y negro, o el CSS no decía ninguno
-    const sinColores = hayColoresGrises ? 'Web en blanco y negro, sin colores de marca' : 'No se encontraron colores en la web';
+    // Sin colores en el CSS: se mira el logo con Gemini
+    if (colores.length === 0 && web.logo) {
+        const delLogo = await leerLogoConGemini(web.logo);
+        if (delLogo) {
+            colores = delLogo.colores.map((hex) => ({ hex, origen: 'IA', editado: false }));
+            if (tipografias.length === 0 && delLogo.tipografia) {
+                tipografias = [{ rol: 'TITULOS', familia: delLogo.tipografia, origen: 'IA' }];
+            }
+        }
+    }
+
+    // Sin colores de marca: o la web es en blanco y negro, o ni el CSS ni el logo decían ninguno
+    const sinColores = analisis.hayColoresGrises ? 'Web en blanco y negro, sin colores de marca' : 'No se encontraron colores en la web';
 
     if (colores.length === 0 && tipografias.length === 0) {
         return { estado: 'OMITIDO', detalle: sinColores };
@@ -147,9 +162,10 @@ export async function pasoColores(analisisId: string, restauranteId: string): Pr
 
     await guardarEnFicha(restauranteId, colores, tipografias);
 
+    const deDonde = colores[0]?.origen === 'IA' ? 'del logo' : 'de la web';
     return {
         estado: 'HECHO',
-        detalle: colores.length > 0 ? `${colores.length} colores y ${tipografias.length} letras de la web` : `${sinColores}; ${tipografias.length} letras`,
+        detalle: colores.length > 0 ? `${colores.length} colores ${deDonde} y ${tipografias.length} letras` : `${sinColores}; ${tipografias.length} letras`,
         datos: { colores, tipografias },
     };
 }
@@ -162,11 +178,11 @@ async function guardarEnFicha(restauranteId: string, colores: Prisma.InputJsonOb
     const cambios: Prisma.ficha_marcaUpdateInput = {};
     if (colores.length > 0 && origenes.colores !== 'USUARIO') {
         cambios.colores = colores;
-        origenes.colores = 'WEB';
+        origenes.colores = String(colores[0].origen); // WEB o IA
     }
     if (tipografias.length > 0 && origenes.tipografias !== 'USUARIO') {
         cambios.tipografias = tipografias;
-        origenes.tipografias = 'WEB';
+        origenes.tipografias = String(tipografias[0].origen);
     }
 
     await prisma.ficha_marca.upsert({

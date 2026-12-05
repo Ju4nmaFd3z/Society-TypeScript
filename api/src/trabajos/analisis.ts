@@ -26,7 +26,7 @@ async function ejecutarPaso(fuente: string, analisisId: string, restauranteId: s
         case 'WEB':
             return pasoWeb(restauranteId);
         case 'INSTAGRAM':
-            return pasoInstagram();
+            return pasoInstagram(restauranteId);
         case 'COLORES':
             return pasoColores(analisisId, restauranteId);
         default:

@@ -55,10 +55,10 @@ Las rutas están en `src/app/app.routes.ts` y todas son lazy. Salvo `/acceso`, l
 
 La sesión la lleva `SesionService` (`core/sesion/sesion.service.ts`), con la API real:
 
-- `/acceso` crea la cuenta o inicia sesión con `AuthApi` (`POST /auth/registro` y `POST /auth/acceso`) y guarda el token en `localStorage` (clave `society.token`). La sesión sigue al recargar la página.
-- `authInterceptor` (`core/api/auth.interceptor.ts`) añade `Authorization: Bearer <token>` a cada petición.
+- `/acceso` crea la cuenta o inicia sesión con `AuthApi` (`POST /auth/registro` y `POST /auth/acceso`) y guarda la sesión completa en `localStorage` (clave `society.sesion`): `accessToken`, `refreshToken` y la hora a la que caduca el `accessToken`. La sesión sigue al recargar la página. Cerrar sesión borra todo.
+- `authInterceptor` (`core/api/auth.interceptor.ts`) añade `Authorization: Bearer <accessToken>` a las peticiones de la API (no a `/datos/*.json` ni a `/auth/*`). Si la API responde 401, pide una sesión nueva con `POST /auth/refresco` (`SesionService.renovar()`) y repite la petición **una vez**. Si no se puede renovar, borra la sesión y vuelve a `/acceso`. Si varias peticiones fallan a la vez, la sesión se renueva una sola vez, porque cada renovación da un `refreshToken` nuevo.
 - `errorInterceptor` (`core/api/error.interceptor.ts`) convierte los errores de la API en `ErrorSociety`, con su `code` (`CREDENCIALES_INCORRECTAS`, `DUPLICADO`, `SIN_RED`…).
-- Los guards (`core/sesion/guards.ts`) preguntan a `GET /restaurantes/mio` (`RestauranteApi`) si el alta está completada. Si el token ha caducado, cierran la sesión y vuelven a `/acceso`.
+- Los guards (`core/sesion/guards.ts`) preguntan a `GET /restaurantes/mio` (`RestauranteApi`) si el alta está completada. Si el `accessToken` ha caducado, el interceptor lo renueva sin que el guard lo note; si la renovación falla, cierran la sesión y vuelven a `/acceso`.
 
 ## Alta del local y análisis (S03)
 
