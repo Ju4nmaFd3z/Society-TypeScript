@@ -10,7 +10,7 @@ function conToken(req: HttpRequest<unknown>, token: string): HttpRequest<unknown
   return req.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
 }
 
-// El token solo va en las peticiones a nuestra API, no en /datos/*.json ni en webs de terceros.
+// El token solo va en las peticiones a nuestra API, nunca a webs de terceros (como las fotos de Google).
 // Las de /auth/ tampoco lo llevan: ahí un 401 significa «contraseña incorrecta» o
 // «refreshToken caducado», no «renueva la sesión».
 function necesitaToken(req: HttpRequest<unknown>): boolean {
