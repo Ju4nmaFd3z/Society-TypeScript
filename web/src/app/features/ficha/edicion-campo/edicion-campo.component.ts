@@ -2,7 +2,12 @@ import { AfterViewInit, Component, ElementRef, EventEmitter, HostListener, Input
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { BotonComponent } from '../../../shared/ui/boton/boton.component';
 import { CampoCristalComponent } from '../../../shared/ui/campo-cristal/campo-cristal.component';
-import { CampoEditable, ValorCampo } from '../ficha-simulada.service';
+
+// Los campos de la ficha que se pueden cambiar con el lápiz
+export type CampoEditable = 'nombre' | 'descripcionCorta' | 'tonos' | 'fraseEjemplo';
+
+// Los tonos son una lista; el resto, un texto
+export type ValorCampo = string | string[];
 
 const ETIQUETAS: Record<CampoEditable, string> = {
   nombre: 'Nombre del local',
