@@ -1,6 +1,6 @@
 import { Component, HostListener, OnDestroy, OnInit, effect } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { switchMap, throwError } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { AnalisisApi, PasoAnalisis } from '../../core/api/analisis.api';
 import { RestauranteApi } from '../../core/api/restaurantes.api';
 import { BotonComponent } from '../../shared/ui/boton/boton.component';
@@ -77,7 +77,10 @@ export class AnalisisComponent implements OnInit, OnDestroy {
 
   porcentaje(): number {
     const total = this.store.totalPasos();
-    return total === 0 ? 0 : (this.store.pasosTerminados() / total) * 100;
+    if (total === 0) {
+      return 0;
+    }
+    return (this.store.pasosTerminados() / total) * 100;
   }
 
   cancelar(): void {
@@ -86,28 +89,26 @@ export class AnalisisComponent implements OnInit, OnDestroy {
   }
 
   // Lanza un análisis nuevo del local y empieza a seguirlo. El id del local se pide a /restaurantes/mio.
-  reanudar(): void {
+  async reanudar(): Promise<void> {
     this.reanudando = true;
     this.errorReanudar = false;
-    this.restaurantes
-      .mio()
-      .pipe(
-        switchMap((mio) =>
-          mio.restaurante ? this.analisisApi.lanzar(mio.restaurante.id) : throwError(() => new Error('No hay local')),
-        ),
-      )
-      .subscribe({
-        next: ({ analisisId }) => {
-          this.reanudando = false;
-          this.id = analisisId;
-          this.router.navigateByUrl('/alta/analisis/' + analisisId, { replaceUrl: true });
-          this.store.seguir(analisisId);
-        },
-        error: () => {
-          this.reanudando = false;
-          this.errorReanudar = true;
-        },
-      });
+
+    try {
+      const mio = await firstValueFrom(this.restaurantes.mio());
+      if (!mio.restaurante) {
+        throw new Error('La cuenta no tiene local');
+      }
+      const { analisisId } = await firstValueFrom(this.analisisApi.lanzar(mio.restaurante.id));
+
+      // La URL pasa a ser la del análisis nuevo (sin dejar la vieja en el historial)
+      this.id = analisisId;
+      this.router.navigateByUrl('/alta/analisis/' + analisisId, { replaceUrl: true });
+      this.store.seguir(analisisId);
+    } catch {
+      this.errorReanudar = true;
+    } finally {
+      this.reanudando = false;
+    }
   }
 
   reintentarConsulta(): void {

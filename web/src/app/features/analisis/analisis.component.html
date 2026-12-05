@@ -9,7 +9,7 @@
   } @else if (!store.analisis()) {
     <app-estado-cargando />
   } @else {
-    @if (store.analisis()?.estado === 'ERROR' || store.analisis()?.estado === 'CANCELADO') {
+    @if (store.detenido()) {
       <p class="text-cuerpo-intro-15 text-texto-secundario">
         @if (store.analisis()?.estado === 'CANCELADO') {
           Has cancelado el análisis. Esto es lo que habíamos leído de tu local:

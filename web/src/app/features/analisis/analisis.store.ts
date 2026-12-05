@@ -7,6 +7,10 @@ const CADA_MS = 3000;
 // Con uno de estos estados el análisis ya no cambia y se deja de preguntar
 const ESTADOS_TERMINALES: Analisis['estado'][] = ['COMPLETADO', 'PARCIAL', 'ERROR', 'CANCELADO'];
 
+function estaTerminado(analisis: Analisis): boolean {
+  return ESTADOS_TERMINALES.includes(analisis.estado);
+}
+
 // Un paso ha terminado cuando ya no está pendiente ni en marcha, sea cual sea el resultado
 export function pasoTerminado(paso: PasoAnalisis): boolean {
   return paso.estado === 'HECHO' || paso.estado === 'OMITIDO' || paso.estado === 'ERROR';
@@ -32,12 +36,22 @@ export class AnalisisStore {
     if (segundos === undefined) {
       return '';
     }
-    return segundos === 0 ? 'Casi listo…' : `Quedan unos ${Math.ceil(segundos / 60)} min`;
+    if (segundos === 0) {
+      return 'Casi listo…';
+    }
+    const minutos = Math.ceil(segundos / 60);
+    return `Quedan unos ${minutos} min`;
   });
 
   readonly terminado = computed(() => {
     const analisis = this.analisis();
-    return analisis !== null && ESTADOS_TERMINALES.includes(analisis.estado);
+    return analisis !== null && estaTerminado(analisis);
+  });
+
+  // Se ha parado sin llegar al final: por un error o porque el usuario lo canceló
+  readonly detenido = computed(() => {
+    const estado = this.analisis()?.estado;
+    return estado === 'ERROR' || estado === 'CANCELADO';
   });
 
   private consulta: Subscription | null = null;
@@ -52,8 +66,9 @@ export class AnalisisStore {
     this.consulta = timer(0, CADA_MS)
       .pipe(
         switchMap(() => this.api.obtener(id)),
-        // true: también emite el estado terminal, y después se para
-        takeWhile((analisis) => !ESTADOS_TERMINALES.includes(analisis.estado), true),
+        // Sigue mientras no haya terminado. El «true» hace que también llegue
+        // la última respuesta (la que dice que ha terminado) antes de parar.
+        takeWhile((analisis) => !estaTerminado(analisis), true),
       )
       .subscribe({
         next: (analisis) => this.analisis.set(analisis),
