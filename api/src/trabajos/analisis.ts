@@ -2,6 +2,7 @@ import { prisma } from '../db/prisma.js';
 import type { trabajo } from '../generated/prisma/client.js';
 import type { ResultadoFase } from './manejadores.js';
 import { pasoColores } from './pasos/colores.js';
+import { pasoFichaIa } from './pasos/ficha-ia.js';
 import { pasoGoogleMaps } from './pasos/google-maps.js';
 import { pasoInstagram } from './pasos/instagram.js';
 import type { ResultadoPaso } from './pasos/tipos.js';
@@ -18,7 +19,7 @@ const PASOS_NO_CRITICOS = ['GOOGLE_MAPS', 'WEB', 'INSTAGRAM', 'COLORES'];
 // Reintentos de una fase antes de darla por perdida (los mismos que usa el worker)
 const MAX_REINTENTOS = 3;
 
-// Lo que hace cada paso. El 5 llega con SOCIETY-69: hasta entonces se omite.
+// Lo que hace cada paso.
 async function ejecutarPaso(fuente: string, analisisId: string, restauranteId: string): Promise<ResultadoPaso> {
     switch (fuente) {
         case 'GOOGLE_MAPS':
@@ -29,6 +30,8 @@ async function ejecutarPaso(fuente: string, analisisId: string, restauranteId: s
             return pasoInstagram(restauranteId);
         case 'COLORES':
             return pasoColores(analisisId, restauranteId);
+        case 'FICHA_IA':
+            return pasoFichaIa(analisisId, restauranteId);
         default:
             return { estado: 'OMITIDO', detalle: 'Pendiente de programar' };
     }

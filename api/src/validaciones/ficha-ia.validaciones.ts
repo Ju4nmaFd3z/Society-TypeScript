@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-// De dónde puede salir el dato de una señal: el alta, la ficha de Google, sus reseñas o la web
-export const FUENTES = ['DATOS_ALTA', 'GOOGLE_FICHA', 'GOOGLE_RESENAS', 'WEB'] as const;
+// De dónde puede salir el dato de una señal: el alta, la ficha de Google o la web del local
+export const FUENTES = ['DATOS_ALTA', 'GOOGLE_FICHA', 'WEB'] as const;
 export type Fuente = (typeof FUENTES)[number];
 
 // JSON que devuelve Gemini: ficha de marca y 2 o 3 oportunidades de campaña

@@ -1,18 +1,11 @@
 import { z } from 'zod';
-import { prisma } from '../db/prisma.js';
-import type { trabajo } from '../generated/prisma/client.js';
-import { generarJson, type LlamadaGemini } from '../services/gemini.services.js';
-import { esquemaFichaIa, type FichaIa, type Fuente } from '../validaciones/ficha-ia.validaciones.js';
-
-// Lo que dejan los pasos anteriores; Google no permite guardar las reseñas en tablas
-interface DatosAnteriores {
-    web?: { texto?: string };
-    resenas?: { texto?: string; puntuacion?: number; fecha?: string }[];
-}
+import { prisma } from '../../db/prisma.js';
+import { generarJson, type LlamadaGemini } from '../../services/gemini.services.js';
+import { esquemaFichaIa, type FichaIa, type Fuente } from '../../validaciones/ficha-ia.validaciones.js';
+import type { ResultadoPaso } from './tipos.js';
 
 // Topes de lo que se manda a Gemini: cada token gasta cuota y con esto basta
 const MAX_TEXTO_WEB = 8000;
-const MAX_RESENAS = 5;
 
 // No es una constante porque el esquema cambia según las fuentes leídas
 function instrucciones(esquema: ReturnType<typeof esquemaFichaIa>): string {
@@ -29,8 +22,8 @@ Reglas:
 Devuelve solo este JSON: ${JSON.stringify(z.toJSONSchema(esquema))}`;
 }
 
-// Último paso del análisis: ficha y oportunidades con Gemini. Devuelve el texto que ve el usuario
-export async function ejecutarFichaIa(t: trabajo, analisisId: string, restauranteId: string): Promise<string> {
+// Paso 5: ficha de marca y oportunidades de campaña con Gemini, a partir de lo que dejaron los pasos anteriores
+export async function pasoFichaIa(analisisId: string, restauranteId: string): Promise<ResultadoPaso> {
     const local = await prisma.restaurante.findUniqueOrThrow({
         where: { id: restauranteId },
         select: {
@@ -45,19 +38,20 @@ export async function ejecutarFichaIa(t: trabajo, analisisId: string, restaurant
             ficha: { select: { colores: true, tipografias: true } },
         },
     });
-    const anteriores = t.datos as DatosAnteriores;
 
-    // El autor es un dato personal que la IA no necesita: se quita aquí, no en el prompt
-    const resenas = (anteriores.resenas ?? [])
-        .filter((r) => r.texto)
-        .slice(0, MAX_RESENAS)
-        .map((r) => ({ texto: r.texto, puntuacion: r.puntuacion, fecha: r.fecha }));
-    const textoWeb = anteriores.web?.texto?.slice(0, MAX_TEXTO_WEB);
+    // El texto de la web lo deja el paso 2 en paso_analisis.datos, igual que lo lee el paso de colores
+    const [analisis, pasoWeb] = await Promise.all([
+        prisma.analisis.findUniqueOrThrow({ where: { id: analisisId }, select: { trabajo_id: true } }),
+        prisma.paso_analisis.findUnique({
+            where: { analisis_id_orden: { analisis_id: analisisId, orden: 2 } },
+            select: { datos: true },
+        }),
+    ]);
+    const textoWeb = (pasoWeb?.datos as { texto?: string } | null)?.texto?.slice(0, MAX_TEXTO_WEB);
 
-    // Los datos del alta están siempre; el resto depende del alta y de los pasos anteriores
+    // Los datos del alta están siempre; el resto depende de cómo se dio de alta y de si se leyó la web
     const fuentesLeidas: Fuente[] = ['DATOS_ALTA'];
     if (local.origen === 'GOOGLE') fuentesLeidas.push('GOOGLE_FICHA');
-    if (resenas.length > 0) fuentesLeidas.push('GOOGLE_RESENAS');
     if (textoWeb) fuentesLeidas.push('WEB');
 
     const entrada = {
@@ -73,7 +67,6 @@ export async function ejecutarFichaIa(t: trabajo, analisisId: string, restaurant
         canales: local.canales,
         colores: local.ficha?.colores,
         tipografias: local.ficha?.tipografias,
-        ...(resenas.length > 0 ? { resenas } : {}),
         ...(textoWeb ? { textoWeb } : {}),
     };
 
@@ -84,11 +77,11 @@ export async function ejecutarFichaIa(t: trabajo, analisisId: string, restaurant
     try {
         fichaIa = await generarJson(texto, JSON.stringify(entrada), esquema, llamadas);
     } finally {
-        // Se registra también si falla. Sin el texto de reseñas ni web, solo cuánto había
-        const resumen = `Fuentes: ${fuentesLeidas.join(', ')}. Reseñas: ${resenas.length}. Texto de la web: ${textoWeb?.length ?? 0} caracteres.`;
+        // Se registra también si falla. Sin el texto de la web, solo cuánto había
+        const resumen = `Fuentes: ${fuentesLeidas.join(', ')}. Texto de la web: ${textoWeb?.length ?? 0} caracteres.`;
         await prisma.trabajo_generacion.createMany({
             data: llamadas.map((l) => ({
-                trabajo_id: t.id,
+                trabajo_id: analisis.trabajo_id,
                 restaurante_id: restauranteId,
                 proveedor: 'GEMINI',
                 modelo: l.modelo,
@@ -157,5 +150,5 @@ export async function ejecutarFichaIa(t: trabajo, analisisId: string, restaurant
         });
     });
 
-    return `Ficha y ${fichaIa.oportunidades.length} oportunidades`;
+    return { estado: 'HECHO', detalle: `Ficha y ${fichaIa.oportunidades.length} oportunidades` };
 }
