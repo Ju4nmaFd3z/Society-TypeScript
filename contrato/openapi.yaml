@@ -17,6 +17,9 @@ info:
 
     Todas las rutas privadas pueden responder 401 (sesión caducada) y 503 (Supabase Auth no
     responde al comprobar el token).
+
+    Cada usuario tiene un solo local (D-13): las rutas que crean o listan cosas del local
+    (`/piezas`, `/recursos`, `/campanas`) lo sacan del token y no piden `restauranteId`.
 servers:
   - url: /api/v1
 tags:
@@ -810,7 +813,6 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/RestauranteIdConsulta'
         - name: estado
           in: query
           required: false
@@ -1015,7 +1017,6 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/RestauranteIdConsulta'
         - name: naturaleza
           in: query
           required: false
@@ -1046,18 +1047,22 @@ paths:
       operationId: crearPieza
       summary: Crear una pieza (carrusel o historia)
       description: |
-        S08, «Generar contenido». Valida con zod y crea la pieza en `BORRADOR` con sus fotos
-        (`pieza_recurso`) en una transacción (SOCIETY-106). Después el cliente llama a
+        S08, «Generar contenido», primer paso. Valida con zod y guarda la pieza en
+        `BORRADOR` para el local del usuario (D-13), con sus fotos en orden
+        (`pieza_recurso`). Todavía no se genera nada: después el cliente llama a
         `POST /piezas/{id}/generar`.
 
-        Reglas (D-16):
-        - `CARRUSEL`: de 2 a 5 fotos y de 3 a 5 diapositivas (1080×1350).
-        - `HISTORIA`: de 1 a 3 fotos y de 1 a 3 pantallas (1080×1920).
+        Reglas (D-16): cada foto será una diapositiva.
+        - `CARRUSEL`: de 3 a 5 fotos (1080×1350).
+        - `HISTORIA`: de 1 a 3 fotos (1080×1920).
         - `condiciones` es obligatorio si `tipo` es `OFERTA` o `EVENTO`, con al menos un campo.
           La IA no puede inventar precios ni fechas: solo usa los que escribe el dueño.
+        - Las fotos tienen que ser del local, y la referencia del catálogo del equipo o del
+          local; si no, 400.
 
-        Pendiente de programar (SOCIETY-78).
-      x-estado: pendiente
+        Programada en SOCIETY-78. La campaña de origen (`campanaId`) se añadirá con las
+        campañas.
+      x-estado: hecha
       tags: [Piezas]
       security:
         - bearerAuth: []
@@ -1066,22 +1071,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PiezaPeticion'
+              $ref: '#/components/schemas/PiezaNuevaPeticion'
       responses:
         '201':
           description: Pieza creada en `BORRADOR`.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Pieza'
+                $ref: '#/components/schemas/PiezaCreada'
         '400':
           $ref: '#/components/responses/Error400'
         '401':
           $ref: '#/components/responses/Error401'
         '404':
-          description: |
-            `NO_ENCONTRADO`: el local, la campaña, la referencia o alguna foto no existen o no
-            son del usuario.
+          description: '`NO_ENCONTRADO`: el usuario todavía no tiene local.'
           content:
             application/json:
               schema:
@@ -1103,7 +1106,6 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/RestauranteIdConsulta'
         - name: q
           in: query
           required: false
@@ -1117,7 +1119,7 @@ paths:
           description: Estados separados por comas.
           schema:
             type: string
-            example: GENERADA,APROBADA
+            example: LISTA,APROBADA
         - name: formato
           in: query
           required: false
@@ -1202,7 +1204,7 @@ paths:
       summary: Editar el pie y aprobar la pieza
       description: |
         S09P: guarda el pie, los hashtags y el texto alternativo, y con `estado: APROBADA`
-        deja la pieza lista para publicar. Solo si la pieza está `GENERADA`, `APROBADA` o
+        deja la pieza lista para publicar. Solo si la pieza está `LISTA`, `APROBADA` o
         `ERROR_PUBLICACION`; si no, 409 `CONFLICTO`.
 
         Si el pie trae precios o fechas que no están en las `condiciones`, se guarda igual y
@@ -1244,15 +1246,17 @@ paths:
       operationId: generarPieza
       summary: Generar las imágenes y los textos de la pieza
       description: |
-        S08 y «Reintentar» en S09. Comprueba el límite de 40 imágenes al día por local
-        (D-32), pone la pieza en `GENERANDO` y encola el trabajo `PLAN_PIEZA`. Responde
-        enseguida con 202; el progreso se sigue con `GET /piezas/{id}`.
+        S08, «Generar contenido», segundo paso. En una transacción que bloquea el local:
+        comprueba el límite de 40 imágenes por local en las últimas 24 horas (D-32), crea
+        una diapositiva por foto, pone la pieza en `GENERANDO` y encola el trabajo
+        `PLAN_PIEZA`. Responde enseguida con 202; el progreso se sigue con
+        `GET /piezas/{id}`.
 
-        Solo si la pieza está `BORRADOR` o `ERROR_GENERACION`; si ya se está generando,
-        devuelve 202 igualmente sin encolar otro trabajo.
+        - Si la pieza ya está `GENERANDO`, no encola otra vez: responde 202 igual.
+        - Si ya pasó de ahí, 409 `CONFLICTO`.
 
-        Pendiente de programar (SOCIETY-78).
-      x-estado: pendiente
+        Programada en SOCIETY-78.
+      x-estado: hecha
       tags: [Piezas]
       security:
         - bearerAuth: []
@@ -1264,15 +1268,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PiezaEnCola'
+                $ref: '#/components/schemas/PiezaCreada'
         '401':
           $ref: '#/components/responses/Error401'
         '404':
           $ref: '#/components/responses/Error404'
         '409':
-          $ref: '#/components/responses/Error409'
+          description: '`CONFLICTO`: la pieza ya se generó.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '429':
-          description: '`LIMITE_ALCANZADO`: el local ya ha generado 40 imágenes hoy (D-32).'
+          description: '`LIMITE_ALCANZADO`: con esta pieza el local pasaría de 40 imágenes en 24 horas (D-32).'
           content:
             application/json:
               schema:
@@ -1289,7 +1297,7 @@ paths:
         límite de 40 imágenes al día (D-32). Suma un cambio, pone la diapositiva en
         `GENERANDO` y encola un trabajo `IMAGEN_DIAPOSITIVA` con el comentario.
 
-        Solo si la pieza está `GENERADA`; si no, 409 `CONFLICTO`.
+        Solo si la pieza está `LISTA`; si no, 409 `CONFLICTO`.
 
         Pendiente de programar.
       x-estado: pendiente
@@ -1346,7 +1354,7 @@ paths:
         S09P, «Publicar en Instagram». Exige la pieza `APROBADA` (o `ERROR_PUBLICACION`, para
         reintentar) y la cuenta de Instagram `CONECTADA`. En una transacción pone la pieza en
         `PUBLICANDO` y encola el trabajo `PUBLICAR_INSTAGRAM` (SOCIETY-106). El resultado se
-        sigue con `GET /piezas/{id}`: `PUBLICADA_API` con `igPermalink`, o
+        sigue con `GET /piezas/{id}`: `PUBLICADA` con `igPermalink`, o
         `ERROR_PUBLICACION` con `publicacionError`.
 
         Pendiente de programar (SOCIETY-93).
@@ -1385,7 +1393,7 @@ paths:
       summary: Marcar la pieza como publicada a mano
       description: |
         S09P, respaldo «Prefiero publicarlo yo» y después «Ya lo he publicado». Pone la pieza
-        en `PUBLICADA_MANUAL` y guarda `publicadaEn`. Solo si está `GENERADA`, `APROBADA` o
+        en `PUBLICADA` con `origenPublicacion: MANUAL` y guarda `publicadaEn`. Solo si está `LISTA`, `APROBADA` o
         `ERROR_PUBLICACION`; si no, 409 `CONFLICTO`.
 
         Pendiente de programar.
@@ -2113,14 +2121,11 @@ components:
     CampanaMedidaPeticion:
       type: object
       description: '[P1] Campaña a medida (S12). `fechaFin` ≥ `fechaInicio` ≥ hoy.'
-      required: [origen, restauranteId, objetivo, producto, fechaInicio, fechaFin]
+      required: [origen, objetivo, producto, fechaInicio, fechaFin]
       properties:
         origen:
           type: string
           enum: [MANUAL]
-        restauranteId:
-          type: string
-          format: uuid
         objetivo:
           type: string
           enum: [ATRAER, PROMOCIONAR_PRODUCTO, FIDELIZAR, EVENTO, NOTORIEDAD, PARTICIPACION]
@@ -2285,12 +2290,9 @@ components:
     RecursoPeticion:
       type: object
       description: Datos de la foto, medidos en el dispositivo antes de subirla.
-      required: [restauranteId, storagePath, mime, ancho, alto, bytes, sha256, procedencia, derechosConfirmados]
+      required: [storagePath, mime, ancho, alto, bytes, sha256, procedencia, derechosAceptados]
       additionalProperties: false
       properties:
-        restauranteId:
-          type: string
-          format: uuid
         storagePath:
           type: string
         mime:
@@ -2313,7 +2315,7 @@ components:
         procedencia:
           type: string
           enum: [GALERIA, CAMARA]
-        derechosConfirmados:
+        derechosAceptados:
           type: boolean
           enum: [true]
           description: Casilla «Tengo derechos y permiso de las personas que salen». Tiene que ser `true`.
@@ -2371,35 +2373,31 @@ components:
       type: object
       description: |
         Lo que la IA puede decir de precios, fechas y límites: solo lo que escribe el dueño.
-        Al menos un campo. Obligatorio si `tipo` es `OFERTA` o `EVENTO`.
-      minProperties: 1
+        Obligatorio si `tipo` es `OFERTA` o `EVENTO`, con al menos un campo.
       additionalProperties: false
       properties:
         precio:
           type: string
+          minLength: 1
           maxLength: 120
           example: 2x1 en cañas
         fechas:
           type: string
+          minLength: 1
           maxLength: 120
           example: Del 10 al 14 de febrero
         limites:
           type: string
+          minLength: 1
           maxLength: 120
           example: Hasta agotar existencias
 
-    PiezaPeticion:
+    PiezaNuevaPeticion:
       type: object
-      required: [restauranteId, formato, idea, tipo, referenciaId, recursoIds, numDiapositivas, derechosConfirmados]
+      description: Un campo desconocido da 400.
+      required: [formato, idea, tipo, referenciaId, recursoIds, derechosAceptados]
       additionalProperties: false
       properties:
-        restauranteId:
-          type: string
-          format: uuid
-        campanaId:
-          type: string
-          format: uuid
-          description: Solo si viene de S11.
         formato:
           $ref: '#/components/schemas/Formato'
         idea:
@@ -2413,32 +2411,43 @@ components:
         referenciaId:
           type: string
           format: uuid
-          description: Exactamente una referencia, del catálogo o subida.
+          description: La referencia estética elegida en S07 (exactamente una), del catálogo o subida.
         recursoIds:
           type: array
           minItems: 1
           maxItems: 5
           uniqueItems: true
-          description: Fotos del local, en orden. Carrusel de 2 a 5; historia de 1 a 3.
+          description: |
+            Fotos del local en el orden de las diapositivas, sin repetir.
+            De 3 a 5 si es `CARRUSEL` y de 1 a 3 si es `HISTORIA`.
           items:
             type: string
             format: uuid
-        numDiapositivas:
-          type: integer
-          minimum: 1
-          maximum: 5
-          description: Carrusel de 3 a 5; historia de 1 a 3.
-        derechosConfirmados:
+        derechosAceptados:
           type: boolean
           enum: [true]
+          description: Casilla de S08 «Tengo derechos sobre estas fotos…».
+
+    PiezaCreada:
+      type: object
+      description: Respuesta de `POST /piezas` y `POST /piezas/{id}/generar`.
+      required: [id, estado]
+      properties:
+        id:
+          type: string
+          format: uuid
+        estado:
+          type: string
+          enum: [BORRADOR, GENERANDO]
 
     EstadoPieza:
       type: string
       description: |
-        `BORRADOR` → `GENERANDO` → `GENERADA` (o `ERROR_GENERACION`) → `APROBADA` →
-        `PUBLICANDO` → `PUBLICADA_API` (o `ERROR_PUBLICACION`). `PUBLICADA_MANUAL` si el dueño
-        la publica él mismo.
-      enum: [BORRADOR, GENERANDO, GENERADA, ERROR_GENERACION, APROBADA, PUBLICANDO, PUBLICADA_API, PUBLICADA_MANUAL, ERROR_PUBLICACION]
+        `BORRADOR` → `GENERANDO` → `LISTA` (o `ERROR`) → `APROBADA` → `PUBLICANDO` →
+        `PUBLICADA` (o `ERROR_PUBLICACION`). `origenPublicacion` dice si se publicó desde la
+        API o a mano. Hoy la tabla `pieza` usa `BORRADOR`, `GENERANDO`, `LISTA`, `ERROR` y
+        `PUBLICADA`; `APROBADA`, `PUBLICANDO` y `ERROR_PUBLICACION` llegan con S09P.
+      enum: [BORRADOR, GENERANDO, LISTA, ERROR, APROBADA, PUBLICANDO, PUBLICADA, ERROR_PUBLICACION]
 
     Diapositiva:
       type: object
@@ -2535,7 +2544,7 @@ components:
         igPermalink:
           type: string
           format: uri
-          description: Enlace a la publicación en Instagram. Solo en `PUBLICADA_API`.
+          description: Enlace a la publicación en Instagram. Solo si se publicó desde la API.
         publicacionError:
           type: string
           description: Motivo legible. Solo en `ERROR_PUBLICACION`.
@@ -2778,14 +2787,6 @@ components:
       name: id
       in: path
       required: true
-      schema:
-        type: string
-        format: uuid
-    RestauranteIdConsulta:
-      name: restauranteId
-      in: query
-      required: true
-      description: El local del usuario (`restaurante.id` de `/restaurantes/mio`). Si no es suyo, 404.
       schema:
         type: string
         format: uuid
