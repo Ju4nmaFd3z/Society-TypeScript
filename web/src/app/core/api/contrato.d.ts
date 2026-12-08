@@ -325,6 +325,549 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/salir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cerrar la sesión
+         * @description S13, «Cerrar sesión» (M13). La API cierra la sesión en Supabase Auth y el refresh
+         *     token deja de valer. Después el cliente borra DataStore o localStorage y vuelve a S01
+         *     con la pila vacía.
+         *
+         *     Si la sesión ya había caducado, el cliente la cierra igualmente en el móvil o el
+         *     navegador: no hace falta reintentar.
+         *
+         *     Pendiente de programar.
+         */
+        post: operations["cerrarSesion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/recuperar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pedir el correo para cambiar la contraseña [P1]
+         * @description [P1] S01A, «¿Has olvidado la contraseña?». Supabase Auth envía el correo. Responde
+         *     202 exista o no la cuenta, para no revelar qué emails están registrados.
+         *
+         *     Pendiente de programar.
+         */
+        post: operations["recuperarContrasena"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/perfil": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver los datos de la cuenta
+         * @description S13. Email y términos aceptados del usuario del JWT (`perfil_usuario`).
+         *
+         *     Pendiente de programar.
+         */
+        get: operations["obtenerPerfil"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/restaurantes/{id}/oportunidades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Oportunidades de campaña del local
+         * @description S05. Las propuestas de campaña que genera el paso 5 del análisis, con sus señales y
+         *     su confianza (D-11: ninguna cifra sin fuente). Por defecto devuelve las `NUEVA` y
+         *     `GUARDADA`, de la más reciente a la más antigua. No se pagina: son pocas.
+         *
+         *     Pendiente de programar (SOCIETY-77).
+         */
+        get: operations["listarOportunidades"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/oportunidades/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver una oportunidad
+         * @description S11, «Campaña propuesta». Solo si la oportunidad es de un local del usuario.
+         *
+         *     Pendiente de programar (SOCIETY-77).
+         */
+        get: operations["obtenerOportunidad"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Guardar o descartar una oportunidad
+         * @description S11, botones «Guardar» y «Descartar». Una oportunidad `CONVERTIDA` (ya tiene
+         *     campaña) no cambia: 409 `CONFLICTO`. Devuelve la oportunidad como ha quedado.
+         *
+         *     Pendiente de programar (SOCIETY-77).
+         */
+        patch: operations["cambiarOportunidad"];
+        trace?: never;
+    };
+    "/campanas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las campañas del local
+         * @description Listado paginado en el backend (SOCIETY-105), de la más reciente a la más antigua.
+         *
+         *     Pendiente de programar.
+         */
+        get: operations["listarCampanas"];
+        put?: never;
+        /**
+         * Crear una campaña
+         * @description - S11, `origen: OPORTUNIDAD`: crea la campaña en `BORRADOR` a partir de la
+         *       oportunidad, que pasa a `CONVERTIDA`. Responde 201 con la campaña y su
+         *       `ideaSugerida`, que S06 usa para precargar la idea y el tipo.
+         *     - [P1] S12, `origen: MANUAL`: crea la campaña en `PLANIFICANDO` y encola el trabajo
+         *       `PLAN_CAMPANA`, que propone de 2 a 4 piezas. Responde 202; la campaña queda `LISTA`
+         *       cuando el trabajo termina.
+         *
+         *     Si la oportunidad ya tiene campaña, 409 `CONFLICTO`.
+         *
+         *     Pendiente de programar.
+         */
+        post: operations["crearCampana"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campanas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver una campaña
+         * @description S06 (precarga la idea y el tipo cuando llega desde S11) y [P1] S11 para una campaña
+         *     a medida.
+         *
+         *     Pendiente de programar.
+         */
+        get: operations["obtenerCampana"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/referencias-esteticas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catálogo de referencias estéticas
+         * @description S05 («Estilos que funcionan») y S07 («Elige las mejores»). Junta el catálogo del
+         *     equipo (`origen: EQUIPO`, sale del seed) y las referencias que ha subido el usuario
+         *     (`origen: USUARIO`). Cada `imagenUrl` es una URL firmada que caduca en 1 h.
+         *
+         *     Pendiente de programar (SOCIETY-77).
+         */
+        get: operations["listarReferencias"];
+        put?: never;
+        /**
+         * Guardar una referencia subida por el usuario
+         * @description S07, después de subir la imagen con la URL de `POST /recursos/subida`
+         *     (`destino: REFERENCIA`). La API comprueba que `storagePath` está en la carpeta del
+         *     usuario (`referencias/{userId}/`) y que el archivo existe. Solo sirve de inspiración:
+         *     nunca se publica.
+         *
+         *     Pendiente de programar (SOCIETY-77).
+         */
+        post: operations["crearReferencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recursos/subida": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pedir una URL firmada para subir una imagen
+         * @description S07 (referencias) y S08 (fotos del local). Devuelve una URL de subida firmada de
+         *     Supabase Storage que vale 10 min. El cliente hace `PUT` del archivo directamente a
+         *     esa URL: la imagen no pasa por Vercel, que limita el cuerpo a 4,5 MB. Después
+         *     guarda los datos con `POST /recursos` o `POST /referencias-esteticas`.
+         *
+         *     Pendiente de programar (SOCIETY-77).
+         */
+        post: operations["pedirUrlSubida"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recursos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fotos del local
+         * @description S08, «Ya subidas»: para reutilizar fotos en otra pieza. Cada `url` es una URL
+         *     firmada que caduca en 1 h. Paginado en el backend (SOCIETY-105), de la más reciente
+         *     a la más antigua.
+         *
+         *     Pendiente de programar (SOCIETY-77).
+         */
+        get: operations["listarRecursos"];
+        put?: never;
+        /**
+         * Guardar los datos de una foto ya subida
+         * @description S08, después del `PUT` a la URL firmada. La API comprueba que `storagePath` está en
+         *     la carpeta del usuario (`recursos/{userId}/`) y que el archivo existe. Si ya hay un
+         *     recurso del local con el mismo `sha256`, no crea otro: responde 200 con el que ya
+         *     existía.
+         *
+         *     Pendiente de programar (SOCIETY-77).
+         */
+        post: operations["crearRecurso"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/piezas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las piezas del local
+         * @description Búsqueda, filtros, orden y paginación en el backend con Prisma (SOCIETY-105).
+         *     - S05, piezas recientes: `tamano=5`.
+         *     - [P1] S15, calendario: `desde` y `hasta` filtran por fecha prevista o de publicación.
+         *     Cada `miniaturaUrl` es una URL firmada que caduca en 1 h.
+         *
+         *     Pendiente de programar.
+         */
+        get: operations["listarPiezas"];
+        put?: never;
+        /**
+         * Crear una pieza (carrusel o historia)
+         * @description S08, «Generar contenido». Valida con zod y crea la pieza en `BORRADOR` con sus fotos
+         *     (`pieza_recurso`) en una transacción (SOCIETY-106). Después el cliente llama a
+         *     `POST /piezas/{id}/generar`.
+         *
+         *     Reglas (D-16):
+         *     - `CARRUSEL`: de 2 a 5 fotos y de 3 a 5 diapositivas (1080×1350).
+         *     - `HISTORIA`: de 1 a 3 fotos y de 1 a 3 pantallas (1080×1920).
+         *     - `condiciones` es obligatorio si `tipo` es `OFERTA` o `EVENTO`, con al menos un campo.
+         *       La IA no puede inventar precios ni fechas: solo usa los que escribe el dueño.
+         *
+         *     Pendiente de programar (SOCIETY-78).
+         */
+        post: operations["crearPieza"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/piezas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver una pieza con sus diapositivas
+         * @description S09 la llama cada 3 s mientras la pieza está `GENERANDO`, y S09P cada 3 s mientras
+         *     está `PUBLICANDO`. Cada `imagenUrl` es una URL firmada que caduca en 1 h.
+         *     `tiempoRestanteSeg` solo aparece mientras se genera (D-19).
+         *
+         *     Pendiente de programar.
+         */
+        get: operations["obtenerPieza"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Editar el pie y aprobar la pieza
+         * @description S09P: guarda el pie, los hashtags y el texto alternativo, y con `estado: APROBADA`
+         *     deja la pieza lista para publicar. Solo si la pieza está `GENERADA`, `APROBADA` o
+         *     `ERROR_PUBLICACION`; si no, 409 `CONFLICTO`.
+         *
+         *     Si el pie trae precios o fechas que no están en las `condiciones`, se guarda igual y
+         *     la respuesta lo avisa en `avisos`.
+         *
+         *     Pendiente de programar.
+         */
+        patch: operations["cambiarPieza"];
+        trace?: never;
+    };
+    "/piezas/{id}/generar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generar las imágenes y los textos de la pieza
+         * @description S08 y «Reintentar» en S09. Comprueba el límite de 40 imágenes al día por local
+         *     (D-32), pone la pieza en `GENERANDO` y encola el trabajo `PLAN_PIEZA`. Responde
+         *     enseguida con 202; el progreso se sigue con `GET /piezas/{id}`.
+         *
+         *     Solo si la pieza está `BORRADOR` o `ERROR_GENERACION`; si ya se está generando,
+         *     devuelve 202 igualmente sin encolar otro trabajo.
+         *
+         *     Pendiente de programar (SOCIETY-78).
+         */
+        post: operations["generarPieza"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/piezas/{id}/diapositivas/{n}/regenerar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pedir un cambio en una diapositiva
+         * @description S09, «¿Cambiar algo?». Cada diapositiva admite 3 cambios (D-17) y cuentan para el
+         *     límite de 40 imágenes al día (D-32). Suma un cambio, pone la diapositiva en
+         *     `GENERANDO` y encola un trabajo `IMAGEN_DIAPOSITIVA` con el comentario.
+         *
+         *     Solo si la pieza está `GENERADA`; si no, 409 `CONFLICTO`.
+         *
+         *     Pendiente de programar.
+         */
+        post: operations["regenerarDiapositiva"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/piezas/{id}/publicar-instagram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publicar la pieza en Instagram
+         * @description S09P, «Publicar en Instagram». Exige la pieza `APROBADA` (o `ERROR_PUBLICACION`, para
+         *     reintentar) y la cuenta de Instagram `CONECTADA`. En una transacción pone la pieza en
+         *     `PUBLICANDO` y encola el trabajo `PUBLICAR_INSTAGRAM` (SOCIETY-106). El resultado se
+         *     sigue con `GET /piezas/{id}`: `PUBLICADA_API` con `igPermalink`, o
+         *     `ERROR_PUBLICACION` con `publicacionError`.
+         *
+         *     Pendiente de programar (SOCIETY-93).
+         */
+        post: operations["publicarEnInstagram"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/piezas/{id}/marcar-publicada": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marcar la pieza como publicada a mano
+         * @description S09P, respaldo «Prefiero publicarlo yo» y después «Ya lo he publicado». Pone la pieza
+         *     en `PUBLICADA_MANUAL` y guarda `publicadaEn`. Solo si está `GENERADA`, `APROBADA` o
+         *     `ERROR_PUBLICACION`; si no, 409 `CONFLICTO`.
+         *
+         *     Pendiente de programar.
+         */
+        post: operations["marcarPublicada"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/instagram/conexiones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Empezar la conexión con Instagram
+         * @description S13, S04 y S09P (M09P). Guarda un `oauth_estado` con un `state` aleatorio que vale
+         *     10 min y devuelve la URL de Instagram Login con los permisos
+         *     `instagram_business_basic` e `instagram_business_content_publish`. Android la abre
+         *     en una Custom Tab y la web redirige. Al aceptar, Instagram vuelve a
+         *     `GET /instagram/callback`.
+         *
+         *     Con acceso estándar de Meta solo funcionan las cuentas con rol en la app (la cuenta
+         *     de pruebas del equipo, D-37).
+         *
+         *     Pendiente de programar (SOCIETY-92).
+         */
+        post: operations["conectarInstagram"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/instagram/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vuelta de Instagram Login (la llama Instagram)
+         * @description Ruta pública: la abre el navegador del usuario cuando Instagram lo devuelve. No la
+         *     llaman los clientes. Comprueba el `state` (que exista, no haya caducado y no se haya
+         *     usado), cambia el `code` por un token corto y este por uno largo de 60 días, lee el
+         *     usuario y el tipo de cuenta, cifra el token (AES-256-GCM) y lo guarda en
+         *     `cuenta_social`. El token nunca llega al cliente.
+         *
+         *     Siempre responde con una redirección al cliente que empezó la conexión:
+         *     - Android: `society://instagram?resultado=ok|error&retorno=S13|S04|S09P`, con
+         *       `motivo` si hay error.
+         *     - Web: `/perfil?instagram=ok|error` o `/contenido/{piezaId}/publicar?instagram=ok|error`
+         *       si `retorno` es S09P.
+         *
+         *     `motivo`: `CANCELADO` (el usuario no aceptó), `CUENTA_NO_PROFESIONAL` o `ERROR`.
+         *
+         *     Pendiente de programar (SOCIETY-92).
+         */
+        get: operations["volverDeInstagram"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/instagram/cuenta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Estado de la cuenta de Instagram
+         * @description S13, S09P y S04. Sin el token. Si no hay cuenta conectada, `{conectada: false}`.
+         *
+         *     Pendiente de programar (SOCIETY-92).
+         */
+        get: operations["obtenerCuentaInstagram"];
+        put?: never;
+        post?: never;
+        /**
+         * Desconectar Instagram
+         * @description S13, «Desconectar». Borra el token y marca la cuenta `REVOCADA`. Si no había cuenta,
+         *     responde 204 igualmente.
+         *
+         *     Pendiente de programar (SOCIETY-92).
+         */
+        delete: operations["desconectarInstagram"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -588,13 +1131,494 @@ export interface components {
             /** @description Enlace a la ficha en Google Maps, para la atribución. */
             googleMapsUri?: string;
         };
+        RecuperarPeticion: {
+            /** Format: email */
+            email: string;
+        };
+        Perfil: {
+            /** Format: email */
+            email: string;
+            /** @example 2026-11 */
+            terminosVersion: string;
+            /** Format: date-time */
+            terminosAceptadosEn: string;
+        };
+        /**
+         * @description Cuánto se sabe de una oportunidad (D-11). `OBSERVADO`: lo dicen los datos;
+         *     `ESTIMADO`: se deduce de ellos; `HIPOTESIS`: hay que confirmarlo con el dueño.
+         * @enum {string}
+         */
+        Confianza: "OBSERVADO" | "ESTIMADO" | "HIPOTESIS";
+        /**
+         * @description `CARRUSEL`: de 3 a 5 imágenes 1080×1350. `HISTORIA`: de 1 a 3 pantallas 1080×1920 (D-16).
+         * @enum {string}
+         */
+        Formato: "CARRUSEL" | "HISTORIA";
+        /** @enum {string} */
+        TipoPieza: "PLATO_ESTRELLA" | "NOVEDAD" | "OFERTA" | "EVENTO";
+        PiezaSugerida: {
+            formato: components["schemas"]["Formato"];
+            /** @example Carrusel con los tres platos de cuchara de la carta de invierno */
+            idea: string;
+            /**
+             * @description Tipo que sugiere la IA, en texto libre. S06 lo preselecciona si coincide con uno de
+             *     `TipoPieza`; si no, el dueño lo elige.
+             * @example PLATO_ESTRELLA
+             */
+            tipo: string;
+        };
+        /** @description Propuesta de campaña del paso 5 del análisis (tabla `oportunidad`). */
+        Oportunidad: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            restauranteId: string;
+            /** @example Platos de cuchara para el invierno */
+            titulo: string;
+            /** @enum {string} */
+            categoria: "PRODUCTO" | "EXPERIENCIA" | "NOVEDAD" | "PARTICIPACION" | "EVENTO" | "FIDELIZACION";
+            motivo: string;
+            confianza: components["schemas"]["Confianza"];
+            /** @description Por qué se propone. Cada señal dice de dónde sale (D-11). */
+            senales: {
+                /** @example Varias reseñas recientes piden el potaje */
+                texto: string;
+                /** @enum {string} */
+                fuente: "DATOS_ALTA" | "GOOGLE_FICHA" | "WEB";
+                /** @example Últimos 3 meses */
+                periodo?: string;
+            }[];
+            /**
+             * @description Lo que el dueño tiene que confirmar antes de crear la campaña.
+             * @example [
+             *       "Qué platos de invierno hay en la carta"
+             *     ]
+             */
+            faltaConfirmar: string[];
+            objetivo?: string;
+            periodo?: string;
+            piezasSugeridas: components["schemas"]["PiezaSugerida"][];
+            /** @enum {string} */
+            estado: "NUEVA" | "GUARDADA" | "DESCARTADA" | "CONVERTIDA";
+            /** Format: date-time */
+            creadaEn: string;
+        };
+        CambioOportunidadPeticion: {
+            /** @enum {string} */
+            estado: "GUARDADA" | "DESCARTADA";
+        };
+        /**
+         * @description `BORRADOR` al crearla desde una oportunidad; [P1] `PLANIFICANDO` mientras el trabajo `PLAN_CAMPANA` prepara el plan y `LISTA` cuando termina.
+         * @enum {string}
+         */
+        EstadoCampana: "BORRADOR" | "PLANIFICANDO" | "LISTA";
+        /** @description Campaña desde una oportunidad (S11). */
+        CampanaOportunidadPeticion: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            origen: "OPORTUNIDAD";
+            /** Format: uuid */
+            oportunidadId: string;
+        };
+        /** @description [P1] Campaña a medida (S12). `fechaFin` ≥ `fechaInicio` ≥ hoy. */
+        CampanaMedidaPeticion: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            origen: "MANUAL";
+            /** Format: uuid */
+            restauranteId: string;
+            /** @enum {string} */
+            objetivo: "ATRAER" | "PROMOCIONAR_PRODUCTO" | "FIDELIZAR" | "EVENTO" | "NOTORIEDAD" | "PARTICIPACION";
+            producto: string;
+            mensaje?: string;
+            /** Format: date */
+            fechaInicio: string;
+            /** Format: date */
+            fechaFin: string;
+            formatos?: components["schemas"]["Formato"][];
+        };
+        Campana: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            restauranteId: string;
+            /** @enum {string} */
+            origen: "OPORTUNIDAD" | "MANUAL";
+            /**
+             * Format: uuid
+             * @description Solo si `origen` es `OPORTUNIDAD`.
+             */
+            oportunidadId?: string;
+            nombre: string;
+            objetivo?: string;
+            estado: components["schemas"]["EstadoCampana"];
+            /** @description Lo que S06 precarga (idea y tipo). Solo en campañas de una oportunidad. */
+            ideaSugerida?: components["schemas"]["PiezaSugerida"];
+            piezasSugeridas: components["schemas"]["PiezaSugerida"][];
+            /** @description [P1] Solo en campañas a medida. */
+            producto?: string;
+            /** @description [P1] Solo en campañas a medida. */
+            mensaje?: string;
+            /** Format: date */
+            fechaInicio?: string;
+            /** Format: date */
+            fechaFin?: string;
+            /** Format: date-time */
+            creadaEn: string;
+        };
+        PaginaCampanas: {
+            datos: components["schemas"]["Campana"][];
+            /** @description Total de campañas con esos filtros, en todas las páginas. */
+            total: number;
+            pagina: number;
+            tamano: number;
+        };
+        ReferenciaEstetica: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description `EQUIPO`: catálogo de Society. `USUARIO`: subida por el dueño.
+             * @enum {string}
+             */
+            origen: "EQUIPO" | "USUARIO";
+            /** @example Bodegón con luz natural */
+            titulo: string;
+            /**
+             * Format: uri
+             * @description URL firmada que caduca en 1 h. No se guarda.
+             */
+            imagenUrl: string;
+            /**
+             * @example [
+             *       "luz natural",
+             *       "madera"
+             *     ]
+             */
+            etiquetas: string[];
+        };
+        ReferenciaPeticion: {
+            /**
+             * @description El `storagePath` que devolvió `POST /recursos/subida`.
+             * @example referencias/1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed/7c9e6679-7425-40de-944b-e07fc1f90ae7.jpg
+             */
+            storagePath: string;
+            titulo: string;
+        };
+        /**
+         * @description Las fotos del local se convierten a JPEG en el dispositivo; las referencias pueden ser PNG.
+         * @enum {string}
+         */
+        Mime: "image/jpeg" | "image/png";
+        SubidaPeticion: {
+            /**
+             * @description `RECURSO`: foto del local (bucket `recursos`). `REFERENCIA`: inspiración (bucket `referencias`).
+             * @enum {string}
+             */
+            destino: "RECURSO" | "REFERENCIA";
+            mime: components["schemas"]["Mime"];
+        };
+        SubidaRespuesta: {
+            /**
+             * Format: uri
+             * @description Se hace `PUT` del archivo aquí, con la cabecera `Content-Type` del `mime`.
+             */
+            urlSubida: string;
+            /**
+             * @description Dónde queda el archivo. Se envía después a `POST /recursos` o `POST /referencias-esteticas`.
+             * @example recursos/1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed/0f8fad5b-d9cb-469f-a165-70867728950e.jpg
+             */
+            storagePath: string;
+            /**
+             * Format: date-time
+             * @description La URL vale 10 min.
+             */
+            caducaEn: string;
+        };
+        /** @description Datos de la foto, medidos en el dispositivo antes de subirla. */
+        RecursoPeticion: {
+            /** Format: uuid */
+            restauranteId: string;
+            storagePath: string;
+            mime: components["schemas"]["Mime"];
+            ancho: number;
+            alto: number;
+            /** @description Como mucho 10 MB. */
+            bytes: number;
+            /** @description Huella del archivo. Evita guardar dos veces la misma foto. */
+            sha256: string;
+            /** @enum {string} */
+            procedencia: "GALERIA" | "CAMARA";
+            /**
+             * @description Casilla «Tengo derechos y permiso de las personas que salen». Tiene que ser `true`.
+             * @enum {boolean}
+             */
+            derechosConfirmados: true;
+        };
+        Recurso: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uri
+             * @description URL firmada que caduca en 1 h. No se guarda.
+             */
+            url: string;
+            mime: components["schemas"]["Mime"];
+            ancho: number;
+            alto: number;
+            bytes: number;
+            /**
+             * @description `REAL`: foto del local. `GENERADO`: imagen de la IA.
+             * @enum {string}
+             */
+            naturaleza: "REAL" | "GENERADO";
+            /**
+             * @description Solo en las fotos reales.
+             * @enum {string}
+             */
+            procedencia?: "GALERIA" | "CAMARA";
+            /** Format: date-time */
+            creadoEn: string;
+        };
+        PaginaRecursos: {
+            datos: components["schemas"]["Recurso"][];
+            total: number;
+            pagina: number;
+            tamano: number;
+        };
+        /**
+         * @description Lo que la IA puede decir de precios, fechas y límites: solo lo que escribe el dueño.
+         *     Al menos un campo. Obligatorio si `tipo` es `OFERTA` o `EVENTO`.
+         */
+        Condiciones: {
+            /** @example 2x1 en cañas */
+            precio?: string;
+            /** @example Del 10 al 14 de febrero */
+            fechas?: string;
+            /** @example Hasta agotar existencias */
+            limites?: string;
+        };
+        PiezaPeticion: {
+            /** Format: uuid */
+            restauranteId: string;
+            /**
+             * Format: uuid
+             * @description Solo si viene de S11.
+             */
+            campanaId?: string;
+            formato: components["schemas"]["Formato"];
+            idea: string;
+            tipo: components["schemas"]["TipoPieza"];
+            condiciones?: components["schemas"]["Condiciones"];
+            /**
+             * Format: uuid
+             * @description Exactamente una referencia, del catálogo o subida.
+             */
+            referenciaId: string;
+            /** @description Fotos del local, en orden. Carrusel de 2 a 5; historia de 1 a 3. */
+            recursoIds: string[];
+            /** @description Carrusel de 3 a 5; historia de 1 a 3. */
+            numDiapositivas: number;
+            /** @enum {boolean} */
+            derechosConfirmados: true;
+        };
+        /**
+         * @description `BORRADOR` → `GENERANDO` → `GENERADA` (o `ERROR_GENERACION`) → `APROBADA` →
+         *     `PUBLICANDO` → `PUBLICADA_API` (o `ERROR_PUBLICACION`). `PUBLICADA_MANUAL` si el dueño
+         *     la publica él mismo.
+         * @enum {string}
+         */
+        EstadoPieza: "BORRADOR" | "GENERANDO" | "GENERADA" | "ERROR_GENERACION" | "APROBADA" | "PUBLICANDO" | "PUBLICADA_API" | "PUBLICADA_MANUAL" | "ERROR_PUBLICACION";
+        Diapositiva: {
+            posicion: number;
+            /** @enum {string} */
+            estado: "PENDIENTE" | "GENERANDO" | "GENERADA" | "ERROR";
+            /**
+             * @description Papel de la diapositiva en la pieza, según el plan de la IA.
+             * @example Portada
+             */
+            funcion?: string;
+            /** @description Texto que lleva la imagen. */
+            texto?: string;
+            /**
+             * Format: uri
+             * @description URL firmada que caduca en 1 h. Solo cuando está `GENERADA`.
+             */
+            imagenUrl?: string;
+            /** @description Cambios pedidos. Con 3 ya no admite más (D-17). */
+            regeneracionesUsadas: number;
+            /**
+             * @description Solo si está en `ERROR`. `MODERACION`, la imagen no cumple las normas del proveedor.
+             * @enum {string}
+             */
+            error?: "MODERACION" | "PROVEEDOR_NO_DISPONIBLE" | "INTERNO";
+        };
+        Pieza: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            restauranteId: string;
+            /** Format: uuid */
+            campanaId?: string;
+            formato: components["schemas"]["Formato"];
+            idea: string;
+            tipo: components["schemas"]["TipoPieza"];
+            condiciones?: components["schemas"]["Condiciones"];
+            /** Format: uuid */
+            referenciaId: string;
+            estado: components["schemas"]["EstadoPieza"];
+            /** @description Estimación en segundos (D-19). Solo mientras está `GENERANDO`. */
+            tiempoRestanteSeg?: number;
+            /** @description Vacío hasta que el trabajo `PLAN_PIEZA` crea el plan. */
+            diapositivas: components["schemas"]["Diapositiva"][];
+            /** @description Propuesto por la IA y editable en S09P. No se usa en historias. */
+            pie?: string;
+            /**
+             * @example [
+             *       "#malaga",
+             *       "#tapas"
+             *     ]
+             */
+            hashtags: string[];
+            textoAlt?: string;
+            /**
+             * @description La pantalla muestra «Contenido creado con IA».
+             * @enum {boolean}
+             */
+            etiquetaIa: true;
+            /**
+             * Format: date
+             * @description [P1] Para el calendario.
+             */
+            fechaPrevista?: string;
+            /** @enum {string} */
+            origenPublicacion?: "API" | "MANUAL";
+            /** Format: date-time */
+            publicadaEn?: string;
+            /**
+             * Format: uri
+             * @description Enlace a la publicación en Instagram. Solo en `PUBLICADA_API`.
+             */
+            igPermalink?: string;
+            /** @description Motivo legible. Solo en `ERROR_PUBLICACION`. */
+            publicacionError?: string;
+            /**
+             * @description Solo en la respuesta de `PATCH /piezas/{id}`: precios o fechas del pie que no están
+             *     en las `condiciones`. La pieza se guarda igual.
+             */
+            avisos?: string[];
+            /** Format: date-time */
+            creadaEn: string;
+        };
+        /** @description Lo que muestran S05 (piezas recientes) y [P1] S15 (calendario). */
+        PiezaResumen: {
+            /** Format: uuid */
+            id: string;
+            formato: components["schemas"]["Formato"];
+            idea: string;
+            estado: components["schemas"]["EstadoPieza"];
+            /**
+             * Format: uri
+             * @description Primera diapositiva generada (URL firmada de 1 h). Ausente si aún no hay.
+             */
+            miniaturaUrl?: string;
+            /** Format: date */
+            fechaPrevista?: string;
+            /** Format: date-time */
+            publicadaEn?: string;
+            /** Format: date-time */
+            creadaEn: string;
+        };
+        PaginaPiezas: {
+            datos: components["schemas"]["PiezaResumen"][];
+            total: number;
+            pagina: number;
+            tamano: number;
+        };
+        /** @description Al menos un campo. Un campo desconocido da 400. */
+        CambioPiezaPeticion: {
+            pie?: string;
+            hashtags?: string[];
+            textoAlt?: string;
+            /**
+             * @description Aprueba la pieza para publicarla.
+             * @enum {string}
+             */
+            estado?: "APROBADA";
+            /**
+             * Format: date
+             * @description [P1] Programar la pieza en el calendario.
+             */
+            fechaPrevista?: string;
+        };
+        /** @description Respuesta de las operaciones largas de una pieza. */
+        PiezaEnCola: {
+            /** Format: uuid */
+            id: string;
+            estado: components["schemas"]["EstadoPieza"];
+        };
+        RegenerarPeticion: {
+            /** @example Que se vea más la tapa y menos el fondo */
+            comentario: string;
+        };
+        ConexionPeticion: {
+            /**
+             * @description Decide a dónde vuelve el callback.
+             * @enum {string}
+             */
+            cliente: "ANDROID" | "WEB";
+            /**
+             * @description Pantalla a la que se vuelve.
+             * @enum {string}
+             */
+            retorno: "S13" | "S04" | "S09P";
+            /**
+             * Format: uuid
+             * @description Obligatorio si `retorno` es `S09P`.
+             */
+            piezaId?: string;
+        };
+        ConexionRespuesta: {
+            /**
+             * Format: uri
+             * @description URL de Instagram Login. Lleva `client_id`, `redirect_uri`, `scope` y `state`.
+             */
+            urlAutorizacion: string;
+            /**
+             * Format: date-time
+             * @description El `state` vale 10 min.
+             */
+            caducaEn: string;
+        };
+        CuentaInstagram: {
+            /** @description `true` solo si `estado` es `CONECTADA`. */
+            conectada: boolean;
+            /** @example boquerondorado */
+            usuario?: string;
+            /** @enum {string} */
+            tipoCuenta?: "BUSINESS" | "CREATOR";
+            /**
+             * @description Ausente si nunca se ha conectado una cuenta.
+             * @enum {string}
+             */
+            estado?: "CONECTADA" | "CADUCADA" | "REVOCADA";
+            /**
+             * Format: date-time
+             * @description Cuándo caduca el token. El worker lo renueva antes (RENOVAR_TOKENS_IG).
+             */
+            expiraEn?: string;
+        };
         Error: {
             error: {
                 /**
-                 * @description Código común de error. Android y la web lo traducen a su error interno.
-                 *     Códigos de estas rutas: `VALIDACION`, `SESION_CADUCADA`,
-                 *     `CREDENCIALES_INCORRECTAS`, `NO_ENCONTRADO`, `DUPLICADO`, `CONFLICTO`,
-                 *     `LIMITE_ALCANZADO`, `PROVEEDOR_NO_DISPONIBLE` e `INTERNO`.
+                 * @description Código común de error. Android y la web lo traducen a su error interno:
+                 *     `VALIDACION` (400), `SESION_CADUCADA` (401), `CREDENCIALES_INCORRECTAS` (401),
+                 *     `NO_ENCONTRADO` (404), `DUPLICADO` (409), `CONFLICTO` (409),
+                 *     `INSTAGRAM_NO_CONECTADO` (409), `INSTAGRAM_CADUCADO` (409), `MODERACION` (422),
+                 *     `LIMITE_ALCANZADO` (429), `PROVEEDOR_NO_DISPONIBLE` (503) e `INTERNO` (500).
                  */
                 code: string;
                 /** @description Mensaje legible. Nunca incluye claves ni respuestas de Google. */
@@ -626,7 +1650,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Demasiadas peticiones. */
+        /** @description `LIMITE_ALCANZADO`: demasiadas peticiones. */
         Error429: {
             headers: {
                 [name: string]: unknown;
@@ -635,7 +1659,22 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description El proveedor (API de Google) no está disponible. */
+        /**
+         * @description `CONFLICTO`: el recurso no está en un estado que permita el cambio (por ejemplo, una
+         *     oportunidad que ya tiene campaña o una pieza que no está aprobada).
+         */
+        Error409: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /**
+         * @description `PROVEEDOR_NO_DISPONIBLE`: un servicio externo (Supabase Auth, Google, Gemini,
+         *     Higgsfield o Instagram) no responde. Se puede reintentar.
+         */
         Error503: {
             headers: {
                 [name: string]: unknown;
@@ -665,6 +1704,12 @@ export interface components {
     };
     parameters: {
         IdRuta: string;
+        /** @description El local del usuario (`restaurante.id` de `/restaurantes/mio`). Si no es suyo, 404. */
+        RestauranteIdConsulta: string;
+        /** @description Página que se pide, empezando en 1. */
+        Pagina: number;
+        /** @description Elementos por página. */
+        Tamano: number;
     };
     requestBodies: never;
     headers: never;
@@ -726,6 +1771,15 @@ export interface operations {
             };
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
+            /** @description `NO_ENCONTRADO`: Google ya no tiene esa foto. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };
@@ -872,6 +1926,7 @@ export interface operations {
             };
             401: components["responses"]["Error401"];
             500: components["responses"]["Error500"];
+            503: components["responses"]["Error503"];
         };
     };
     crearRestaurante: {
@@ -938,6 +1993,7 @@ export interface operations {
             };
             401: components["responses"]["Error401"];
             404: components["responses"]["Error404"];
+            503: components["responses"]["Error503"];
         };
     };
     obtenerAnalisis: {
@@ -962,6 +2018,7 @@ export interface operations {
             };
             401: components["responses"]["Error401"];
             404: components["responses"]["Error404"];
+            503: components["responses"]["Error503"];
         };
     };
     cancelarAnalisis: {
@@ -986,6 +2043,7 @@ export interface operations {
             };
             401: components["responses"]["Error401"];
             404: components["responses"]["Error404"];
+            503: components["responses"]["Error503"];
         };
     };
     obtenerFicha: {
@@ -1010,6 +2068,7 @@ export interface operations {
             };
             401: components["responses"]["Error401"];
             404: components["responses"]["Error404"];
+            503: components["responses"]["Error503"];
         };
     };
     cambiarFicha: {
@@ -1051,6 +2110,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            503: components["responses"]["Error503"];
         };
     };
     obtenerResumenGoogle: {
@@ -1076,6 +2136,776 @@ export interface operations {
             401: components["responses"]["Error401"];
             404: components["responses"]["Error404"];
             429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    cerrarSesion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sesión cerrada. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error401"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    recuperarContrasena: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecuperarPeticion"];
+            };
+        };
+        responses: {
+            /** @description Si la cuenta existe, el correo va en camino. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    obtenerPerfil: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Datos de la cuenta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Perfil"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listarOportunidades: {
+        parameters: {
+            query?: {
+                /** @description Estados separados por comas. Por defecto `NUEVA,GUARDADA`. */
+                estado?: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IdRuta"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oportunidades del local. Vacío si no hay ninguna. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Oportunidad"][];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            404: components["responses"]["Error404"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    obtenerOportunidad: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdRuta"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La oportunidad. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Oportunidad"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            404: components["responses"]["Error404"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    cambiarOportunidad: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdRuta"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambioOportunidadPeticion"];
+            };
+        };
+        responses: {
+            /** @description Oportunidad guardada o descartada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Oportunidad"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listarCampanas: {
+        parameters: {
+            query: {
+                /** @description El local del usuario (`restaurante.id` de `/restaurantes/mio`). Si no es suyo, 404. */
+                restauranteId: components["parameters"]["RestauranteIdConsulta"];
+                estado?: components["schemas"]["EstadoCampana"];
+                /** @description Página que se pide, empezando en 1. */
+                pagina?: components["parameters"]["Pagina"];
+                /** @description Elementos por página. */
+                tamano?: components["parameters"]["Tamano"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Una página de campañas. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaCampanas"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            404: components["responses"]["Error404"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    crearCampana: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampanaOportunidadPeticion"] | components["schemas"]["CampanaMedidaPeticion"];
+            };
+        };
+        responses: {
+            /** @description Campaña creada desde una oportunidad. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Campana"];
+                };
+            };
+            /** @description [P1] Campaña a medida creada; el plan se está preparando. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Campana"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    obtenerCampana: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdRuta"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La campaña. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Campana"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            404: components["responses"]["Error404"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listarReferencias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Referencias, primero las del usuario. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenciaEstetica"][];
+                };
+            };
+            401: components["responses"]["Error401"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    crearReferencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferenciaPeticion"];
+            };
+        };
+        responses: {
+            /** @description Referencia guardada. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenciaEstetica"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    pedirUrlSubida: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubidaPeticion"];
+            };
+        };
+        responses: {
+            /** @description URL de subida lista. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubidaRespuesta"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listarRecursos: {
+        parameters: {
+            query: {
+                /** @description El local del usuario (`restaurante.id` de `/restaurantes/mio`). Si no es suyo, 404. */
+                restauranteId: components["parameters"]["RestauranteIdConsulta"];
+                /** @description `REAL` para las fotos del local; `GENERADO` para las imágenes de la IA. */
+                naturaleza?: "REAL" | "GENERADO";
+                /** @description Página que se pide, empezando en 1. */
+                pagina?: components["parameters"]["Pagina"];
+                /** @description Elementos por página. */
+                tamano?: components["parameters"]["Tamano"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Una página de fotos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaRecursos"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            404: components["responses"]["Error404"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    crearRecurso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecursoPeticion"];
+            };
+        };
+        responses: {
+            /** @description La foto ya estaba subida. Devuelve el recurso que ya existía. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recurso"];
+                };
+            };
+            /** @description Foto registrada. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recurso"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            404: components["responses"]["Error404"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listarPiezas: {
+        parameters: {
+            query: {
+                /** @description El local del usuario (`restaurante.id` de `/restaurantes/mio`). Si no es suyo, 404. */
+                restauranteId: components["parameters"]["RestauranteIdConsulta"];
+                /** @description Busca en la idea de la pieza, sin distinguir mayúsculas. */
+                q?: string;
+                /** @description Estados separados por comas. */
+                estado?: string;
+                formato?: components["schemas"]["Formato"];
+                campanaId?: string;
+                /** @description [P1] Fecha inicial (incluida), para el calendario. */
+                desde?: string;
+                /** @description [P1] Fecha final (incluida), para el calendario. */
+                hasta?: string;
+                orden?: "creada_desc" | "creada_asc" | "fecha_asc";
+                /** @description Página que se pide, empezando en 1. */
+                pagina?: components["parameters"]["Pagina"];
+                /** @description Elementos por página. */
+                tamano?: components["parameters"]["Tamano"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Una página de piezas. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaPiezas"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            404: components["responses"]["Error404"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    crearPieza: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PiezaPeticion"];
+            };
+        };
+        responses: {
+            /** @description Pieza creada en `BORRADOR`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pieza"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            /**
+             * @description `NO_ENCONTRADO`: el local, la campaña, la referencia o alguna foto no existen o no
+             *     son del usuario.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["Error503"];
+        };
+    };
+    obtenerPieza: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdRuta"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La pieza. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pieza"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            404: components["responses"]["Error404"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    cambiarPieza: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdRuta"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambioPiezaPeticion"];
+            };
+        };
+        responses: {
+            /** @description Pieza guardada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pieza"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    generarPieza: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdRuta"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Generación en cola. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PiezaEnCola"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            /** @description `LIMITE_ALCANZADO`: el local ya ha generado 40 imágenes hoy (D-32). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["Error503"];
+        };
+    };
+    regenerarDiapositiva: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdRuta"];
+                /** @description Posición de la diapositiva, empezando en 1. */
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegenerarPeticion"];
+            };
+        };
+        responses: {
+            /** @description Cambio en cola. Devuelve la diapositiva en `GENERANDO`. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Diapositiva"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            /**
+             * @description `LIMITE_ALCANZADO`: esa diapositiva ya lleva 3 cambios (D-17) o el local ya ha
+             *     generado 40 imágenes hoy (D-32).
+             */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["Error503"];
+        };
+    };
+    publicarEnInstagram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdRuta"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Publicación en cola. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PiezaEnCola"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            404: components["responses"]["Error404"];
+            /**
+             * @description - `INSTAGRAM_NO_CONECTADO`: no hay cuenta conectada. La pantalla abre M09P.
+             *     - `INSTAGRAM_CADUCADO`: el token caducó o se revocó. Hay que volver a conectar.
+             *     - `CONFLICTO`: la pieza no está aprobada.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["Error503"];
+        };
+    };
+    marcarPublicada: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdRuta"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pieza marcada como publicada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pieza"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    conectarInstagram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConexionPeticion"];
+            };
+        };
+        responses: {
+            /** @description URL de autorización lista. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConexionRespuesta"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    volverDeInstagram: {
+        parameters: {
+            query: {
+                /** @description Código de autorización de Instagram. No viene si el usuario cancela. */
+                code?: string;
+                /** @description El `state` que generó `POST /instagram/conexiones`. */
+                state: string;
+                /** @description Lo pone Instagram cuando el usuario cancela. */
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirección a la app o al panel web con el resultado. */
+            302: {
+                headers: {
+                    /** @example society://instagram?resultado=ok&retorno=S13 */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    obtenerCuentaInstagram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado de la cuenta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CuentaInstagram"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    desconectarInstagram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Instagram desconectado. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error401"];
             503: components["responses"]["Error503"];
         };
     };

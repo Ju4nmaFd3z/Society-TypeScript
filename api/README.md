@@ -38,6 +38,8 @@ src/
 | `GET /restaurantes/{id}/resumen-google` | con token | valoración y número de reseñas pedidos en vivo a Google (no se guardan). `{disponible: false}` si el local se dio de alta a mano. 429 o 503 si Google falla |
 | `POST /auth/refresco` | pública | con `{refreshToken}` devuelve dos tokens nuevos. El usado deja de valer. 401 `SESION_CADUCADA` si no vale |
 
+Las rutas que faltan por programar ya están diseñadas en el [contrato](../contrato/openapi.yaml), con `x-estado: pendiente`.
+
 Las rutas privadas llevan `requiereAuth` delante del controlador. Exige la cabecera `Authorization: Bearer <accessToken>`, la valida con Supabase y deja el id del usuario en `req.userId`. Sin token o con uno no válido responde 401 `SESION_CADUCADA`. El detalle de cada ruta está en el [contrato](../contrato/openapi.yaml).
 
 **CORS:** el panel web llama a la API desde el navegador, que solo lo permite si la API lo autoriza. `middlewares/cors.ts` va el primero y responde (también a la petición previa `OPTIONS`) solo a `http://localhost:4200` y `https://society-web.vercel.app`. Para cambiar la lista, la variable `CORS_ORIGENES` (orígenes separados por comas) en `.env` o en Vercel. Android no se ve afectado.
