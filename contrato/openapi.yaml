@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Society API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     API propia de Society. Los clientes (app Android y panel web) solo hablan con esta API.
     Este contrato documenta únicamente nuestras rutas `/api/v1/...`, no las de Google.
@@ -20,6 +20,8 @@ tags:
     description: Análisis del local (operación larga, se consulta cada 3 s).
   - name: Ficha
     description: Ficha del local (S04) y su valoración en Google.
+  - name: Piezas
+    description: Carruseles e historias (S06–S09).
 
 paths:
   /places/search:
@@ -502,6 +504,83 @@ paths:
         '503':
           $ref: '#/components/responses/Error503'
 
+  /piezas:
+    post:
+      operationId: crearPieza
+      summary: Crear una pieza con lo elegido en S06, S07 y S08
+      description: |
+        «Generar contenido» de S08, primer paso. Guarda la pieza en `BORRADOR` para el
+        local del usuario (D-13) con sus fotos en orden. Todavía no se genera nada:
+        después el cliente llama a `POST /piezas/{id}/generar`.
+
+        Cada foto será una diapositiva: un carrusel lleva de 3 a 5 (D-16) y una historia,
+        de 1 a 3. Las fotos y la referencia tienen que ser del local (o del catálogo, en
+        el caso de la referencia); si no, 400.
+      tags: [Piezas]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PiezaNuevaPeticion'
+      responses:
+        '201':
+          description: Pieza creada en borrador.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PiezaCreada'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          description: '`NO_ENCONTRADO`: el usuario todavía no tiene local.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /piezas/{id}/generar:
+    post:
+      operationId: generarPieza
+      summary: Encolar la generación de la pieza
+      description: |
+        «Generar contenido» de S08, segundo paso. Crea una diapositiva por foto, deja la
+        pieza en `GENERANDO` y encola un trabajo PLAN_PIEZA para el worker. Responde
+        enseguida con 202.
+
+        - Si la pieza ya está `GENERANDO`, no encola otra vez: responde 202 igual.
+        - Si ya pasó de ahí (`LISTA`, `ERROR`, `PUBLICADA`), 409 `CONFLICTO`.
+        - Como máximo 40 imágenes generadas por local en las últimas 24 horas (D-32):
+          si esta pieza pasa del límite, 429 `LIMITE_ALCANZADO`.
+      tags: [Piezas]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdRuta'
+      responses:
+        '202':
+          description: Pieza en cola.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PiezaCreada'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          description: '`CONFLICTO`: la pieza ya se generó.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/Error429'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -926,6 +1005,75 @@ components:
         googleMapsUri:
           type: string
           description: Enlace a la ficha en Google Maps, para la atribución.
+
+    PiezaNuevaPeticion:
+      type: object
+      description: Un campo desconocido da 400.
+      required: [formato, idea, tipo, referenciaId, recursoIds, derechosAceptados]
+      additionalProperties: false
+      properties:
+        formato:
+          type: string
+          enum: [CARRUSEL, HISTORIA]
+        idea:
+          type: string
+          minLength: 10
+          maxLength: 300
+        tipo:
+          type: string
+          enum: [PLATO_ESTRELLA, NOVEDAD, OFERTA, EVENTO]
+        condiciones:
+          $ref: '#/components/schemas/Condiciones'
+        referenciaId:
+          type: string
+          format: uuid
+          description: La referencia estética elegida en S07 (exactamente una).
+        recursoIds:
+          type: array
+          description: |
+            Fotos del local en el orden de las diapositivas, sin repetir.
+            De 3 a 5 si es CARRUSEL y de 1 a 3 si es HISTORIA.
+          minItems: 1
+          maxItems: 5
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+        derechosAceptados:
+          type: boolean
+          enum: [true]
+          description: Casilla de S08 «Tengo derechos sobre estas fotos…».
+
+    Condiciones:
+      type: object
+      description: |
+        Obligatorias si el tipo es OFERTA o EVENTO, con al menos un campo. La IA solo usa
+        estos datos: nunca inventa precios ni fechas.
+      additionalProperties: false
+      properties:
+        precio:
+          type: string
+          minLength: 1
+          maxLength: 120
+        fechas:
+          type: string
+          minLength: 1
+          maxLength: 120
+        limites:
+          type: string
+          minLength: 1
+          maxLength: 120
+
+    PiezaCreada:
+      type: object
+      required: [id, estado]
+      properties:
+        id:
+          type: string
+          format: uuid
+        estado:
+          type: string
+          enum: [BORRADOR, GENERANDO]
 
     Error:
       type: object

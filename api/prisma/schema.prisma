@@ -25,11 +25,11 @@ model perfil_usuario {
 
 // El local. En el MVP, un restaurante por usuario (owner_id único, D-13).
 model restaurante {
-  id                     String         @id @default(uuid()) @db.Uuid
-  owner_id               String         @unique @db.Uuid
-  owner                  perfil_usuario @relation(fields: [owner_id], references: [id], onDelete: Cascade)
+  id                     String                @id @default(uuid()) @db.Uuid
+  owner_id               String                @unique @db.Uuid
+  owner                  perfil_usuario        @relation(fields: [owner_id], references: [id], onDelete: Cascade)
   origen                 String // GOOGLE · MANUAL
-  google_place_id        String?        @unique
+  google_place_id        String?               @unique
   nombre                 String
   apodo                  String?
   tipo                   String? // RESTAURANTE · BAR · CAFETERIA · OTRO
@@ -42,14 +42,17 @@ model restaurante {
   tipo_google            String?
   horario                Json?
   google_maps_uri        String?
-  datos_google_leidos_en DateTime?      @db.Timestamptz(6)
-  alta_estado            String         @default("CREADO") // CREADO · ANALIZANDO · PENDIENTE_CONFIRMAR · COMPLETADA
-  declara_gestor_en      DateTime       @db.Timestamptz(6)
-  creado_en              DateTime       @default(now()) @db.Timestamptz(6)
-  actualizado_en         DateTime       @updatedAt @db.Timestamptz(6)
+  datos_google_leidos_en DateTime?             @db.Timestamptz(6)
+  alta_estado            String                @default("CREADO") // CREADO · ANALIZANDO · PENDIENTE_CONFIRMAR · COMPLETADA
+  declara_gestor_en      DateTime              @db.Timestamptz(6)
+  creado_en              DateTime              @default(now()) @db.Timestamptz(6)
+  actualizado_en         DateTime              @updatedAt @db.Timestamptz(6)
   canales                canal[]
   analisis               analisis[]
   ficha                  ficha_marca?
+  recursos               recurso[]
+  referencias            referencia_estetica[]
+  piezas                 pieza[]
 }
 
 // La identidad del local (S04): cómo es y cómo habla. Una fila por local.
@@ -135,4 +138,76 @@ model trabajo {
   actualizado_en      DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
 
   @@index([estado, ejecutar_despues_de])
+}
+
+// Una foto real del local, subida a Supabase Storage (S08).
+// Versión mínima para enlazar las piezas: SOCIETY-77 añade la subida firmada y el resto de datos.
+model recurso {
+  id             String          @id @default(uuid()) @db.Uuid
+  restaurante_id String          @db.Uuid
+  restaurante    restaurante     @relation(fields: [restaurante_id], references: [id], onDelete: Cascade)
+  ruta           String // dónde está el archivo en Storage
+  creado_en      DateTime        @default(now()) @db.Timestamptz(6)
+  piezas         pieza_recurso[]
+
+  @@index([restaurante_id])
+}
+
+// Una imagen de inspiración (S07). Nunca se publica.
+// Versión mínima, como recurso: SOCIETY-77 la completa.
+model referencia_estetica {
+  id             String       @id @default(uuid()) @db.Uuid
+  restaurante_id String?      @db.Uuid // null: del catálogo del equipo, la ven todos
+  restaurante    restaurante? @relation(fields: [restaurante_id], references: [id], onDelete: Cascade)
+  ruta           String
+  creado_en      DateTime     @default(now()) @db.Timestamptz(6)
+  piezas         pieza[]
+}
+
+// Un carrusel o una historia (S06–S09). La crea POST /piezas en BORRADOR y
+// POST /piezas/{id}/generar la pasa a GENERANDO y encola el trabajo PLAN_PIEZA.
+model pieza {
+  id                    String              @id @default(uuid()) @db.Uuid
+  restaurante_id        String              @db.Uuid
+  restaurante           restaurante         @relation(fields: [restaurante_id], references: [id], onDelete: Cascade)
+  formato               String // CARRUSEL · HISTORIA
+  tipo                  String // PLATO_ESTRELLA · NOVEDAD · OFERTA · EVENTO
+  idea                  String
+  condiciones           Json? // {precio, fechas, limites}: solo si el dueño las escribe
+  referencia_id         String              @db.Uuid
+  referencia            referencia_estetica @relation(fields: [referencia_id], references: [id])
+  estado                String              @default("BORRADOR") // BORRADOR · GENERANDO · LISTA · ERROR · PUBLICADA
+  trabajo_id            String?             @unique @db.Uuid // el trabajo PLAN_PIEZA que la genera
+  derechos_aceptados_en DateTime            @db.Timestamptz(6) // casilla de derechos de S08
+  creado_en             DateTime            @default(now()) @db.Timestamptz(6)
+  actualizado_en        DateTime            @updatedAt @db.Timestamptz(6)
+  recursos              pieza_recurso[]
+  diapositivas          diapositiva[]
+
+  @@index([restaurante_id, estado])
+}
+
+// Las fotos de una pieza, en el orden de sus diapositivas
+model pieza_recurso {
+  pieza_id   String  @db.Uuid
+  pieza      pieza   @relation(fields: [pieza_id], references: [id], onDelete: Cascade)
+  recurso_id String  @db.Uuid
+  recurso    recurso @relation(fields: [recurso_id], references: [id])
+  orden      Int // 1, 2, 3...
+
+  @@id([pieza_id, recurso_id])
+  @@unique([pieza_id, orden])
+}
+
+// Una imagen de la pieza: una por foto. Se crean al generar y cuentan para el
+// límite de 40 al día (D-32). Los textos y la imagen los añaden SOCIETY-86 y 87.
+model diapositiva {
+  id                    String   @id @default(uuid()) @db.Uuid
+  pieza_id              String   @db.Uuid
+  pieza                 pieza    @relation(fields: [pieza_id], references: [id], onDelete: Cascade)
+  orden                 Int // 1, 2, 3...
+  regeneraciones_usadas Int      @default(0) // como máximo 3 (D-17)
+  creado_en             DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([pieza_id, orden])
 }

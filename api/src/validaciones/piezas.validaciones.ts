@@ -1,0 +1,53 @@
+import { z } from 'zod';
+
+// Una foto por diapositiva (D-16)
+const FOTOS_POR_FORMATO = {
+    CARRUSEL: { min: 3, max: 5 },
+    HISTORIA: { min: 1, max: 3 },
+};
+
+const LARGO_IDEA = 'La idea debe tener entre 10 y 300 caracteres';
+
+const condicion = z.string().trim()
+    .min(1, 'Una condición no puede estar vacía')
+    .max(120, 'Cada condición debe tener como mucho 120 caracteres')
+    .optional();
+
+const condiciones = z.object({
+    precio: condicion,
+    fechas: condicion,
+    limites: condicion,
+}).strict();
+
+const fotos = z.array(z.uuid('Una de las fotos no es válida'), 'Faltan las fotos')
+    .refine((ids) => new Set(ids).size === ids.length, 'No repitas fotos');
+
+const campos = z.object({
+    formato: z.enum(['CARRUSEL', 'HISTORIA'], 'El formato debe ser CARRUSEL o HISTORIA'),
+    idea: z.string('Falta la idea').trim().min(10, LARGO_IDEA).max(300, LARGO_IDEA),
+    tipo: z.enum(['PLATO_ESTRELLA', 'NOVEDAD', 'OFERTA', 'EVENTO'], 'El tipo de publicación no es válido'),
+    condiciones: condiciones.optional(),
+    referenciaId: z.uuid('Elige o sube una referencia'),
+    recursoIds: fotos,
+    derechosAceptados: z.literal(true, 'Confirma que tienes derechos sobre las fotos'),
+}).strict();
+
+type Campos = z.infer<typeof campos>;
+
+// Sin precio ni fechas, la IA tendría que inventarlos
+function tieneCondiciones(p: Campos): boolean {
+    const lasNecesita = p.tipo === 'OFERTA' || p.tipo === 'EVENTO';
+    return !lasNecesita || Object.keys(p.condiciones ?? {}).length > 0;
+}
+
+function tieneFotosDeSuFormato(p: Campos): boolean {
+    const { min, max } = FOTOS_POR_FORMATO[p.formato];
+    return p.recursoIds.length >= min && p.recursoIds.length <= max;
+}
+
+// Cuerpo de POST /piezas
+export const piezaNueva = campos
+    .refine(tieneCondiciones, 'Indica precio o fechas')
+    .refine(tieneFotosDeSuFormato, 'Un carrusel lleva de 3 a 5 fotos y una historia, de 1 a 3');
+
+export type PiezaNueva = z.infer<typeof piezaNueva>;
