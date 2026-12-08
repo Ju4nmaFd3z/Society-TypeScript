@@ -1,10 +1,22 @@
 openapi: 3.0.3
 info:
   title: Society API
-  version: 0.5.0
+  version: 1.0.0
   description: |
     API propia de Society. Los clientes (app Android y panel web) solo hablan con esta API.
-    Este contrato documenta únicamente nuestras rutas `/api/v1/...`, no las de Google.
+    Este contrato documenta todas nuestras rutas `/api/v1/...` (no las de Google ni las de
+    Instagram), las programadas y las que faltan:
+
+    - `x-estado: hecha`: programada y desplegada; el contrato coincide con el código.
+    - `x-estado: pendiente`: diseñada, todavía sin programar. La descripción dice en qué
+      tarea de Jira se programa, si ya tiene una.
+    - `[P1]`: solo si sobra tiempo (prioridad 1).
+
+    Las rutas internas del worker (`/trabajos/ejecutar`, `/trabajos/barrido`) y el webhook
+    de Higgsfield (`/webhooks/higgsfield`) no están: no las llaman los clientes.
+
+    Todas las rutas privadas pueden responder 401 (sesión caducada) y 503 (Supabase Auth no
+    responde al comprobar el token).
 servers:
   - url: /api/v1
 tags:
@@ -20,14 +32,27 @@ tags:
     description: Análisis del local (operación larga, se consulta cada 3 s).
   - name: Ficha
     description: Ficha del local (S04) y su valoración en Google.
+  - name: Perfil
+    description: Datos de la cuenta (S13).
+  - name: Oportunidades
+    description: Propuestas de campaña del análisis (S05 y S11).
+  - name: Campanas
+    description: Campañas creadas desde una oportunidad o a medida (S11, S06 y S12).
+  - name: Referencias
+    description: Catálogo de referencias estéticas (S05 y S07).
+  - name: Recursos
+    description: Fotos del local y subida firmada a Storage (S07 y S08).
   - name: Piezas
-    description: Carruseles e historias (S06–S09).
+    description: Carruseles e historias, su generación y su publicación (S05, S08, S09, S09P y S15).
+  - name: Instagram
+    description: Conexión con Instagram Login (S04, S09P y S13).
 
 paths:
   /places/search:
     get:
       operationId: buscarLugares
       summary: Buscar locales por texto
+      x-estado: hecha
       description: |
         Busca locales por texto y devuelve una página de resultados. Alimenta la pantalla
         02 «Busca tu local»: la lista se carga de forma lazy, pidiendo la página siguiente
@@ -84,6 +109,7 @@ paths:
     get:
       operationId: obtenerFotoLugar
       summary: Obtener la URL de la foto de un local
+      x-estado: hecha
       description: |
         Devuelve la URL de una foto para pintar la imagen de la tarjeta de local. Los autores
         de la foto no vienen aquí: están en `fotos[].atribuciones` de cada resultado de
@@ -124,6 +150,12 @@ paths:
           $ref: '#/components/responses/Error400'
         '401':
           $ref: '#/components/responses/Error401'
+        '404':
+          description: '`NO_ENCONTRADO`: Google ya no tiene esa foto.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '429':
           $ref: '#/components/responses/Error429'
         '503':
@@ -133,6 +165,7 @@ paths:
     get:
       operationId: comprobarSalud
       summary: Comprobar que la API está en marcha
+      x-estado: hecha
       tags: [Salud]
       security: []
       responses:
@@ -152,6 +185,7 @@ paths:
     post:
       operationId: crearCuenta
       summary: Crear una cuenta
+      x-estado: hecha
       description: |
         Pantalla S01A, pestaña «Crear cuenta». La API crea el usuario en Supabase Auth
         desde el servidor, sin confirmación de email (D-04), y guarda `perfil_usuario`
@@ -190,6 +224,7 @@ paths:
     post:
       operationId: iniciarSesion
       summary: Iniciar sesión con email y contraseña
+      x-estado: hecha
       description: |
         Pantalla S01A, pestaña «Iniciar sesión». La API llama a Supabase Auth
         (`signInWithPassword`) desde el servidor y devuelve los tokens.
@@ -225,6 +260,7 @@ paths:
     post:
       operationId: renovarSesion
       summary: Renovar la sesión con el refresh token
+      x-estado: hecha
       description: |
         Se llama cuando el JWT de acceso ha caducado (dura 1 h), por ejemplo en el arranque.
         Si el refresh token tampoco vale, la respuesta es 401 y el cliente vuelve a S01A.
@@ -254,6 +290,7 @@ paths:
     get:
       operationId: obtenerMiRestaurante
       summary: Saber en qué punto del alta está el usuario
+      x-estado: hecha
       description: |
         Arranque y S01A. Con la respuesta, el cliente decide la primera pantalla:
         `SIN_LOCAL` → S02, `ANALIZANDO` → S03(`analisisEnCursoId`),
@@ -272,11 +309,14 @@ paths:
           $ref: '#/components/responses/Error401'
         '500':
           $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
 
   /restaurantes:
     post:
       operationId: crearRestaurante
       summary: Dar de alta el local (desde Google o a mano)
+      x-estado: hecha
       description: |
         - S02, `origen: GOOGLE`: la API pide a Google Places (Place Details) los datos
           básicos y los guarda (D-06). También crea los canales WEB y TELEFONO.
@@ -327,6 +367,7 @@ paths:
     post:
       operationId: lanzarAnalisis
       summary: Lanzar el análisis del local
+      x-estado: hecha
       description: |
         S02, S02M y «Reintentar» en S03. Crea `analisis` (EN_COLA) y un trabajo ANALISIS
         para el worker, y responde enseguida con 202. Si ya hay un análisis en curso,
@@ -354,11 +395,14 @@ paths:
           $ref: '#/components/responses/Error401'
         '404':
           $ref: '#/components/responses/Error404'
+        '503':
+          $ref: '#/components/responses/Error503'
 
   /analisis/{id}:
     get:
       operationId: obtenerAnalisis
       summary: Consultar el estado del análisis
+      x-estado: hecha
       description: |
         S03 la llama cada 3 s hasta que el estado es terminal (`COMPLETADO`, `PARCIAL`,
         `ERROR` o `CANCELADO`). `tiempoRestanteSeg` se calcula con la mediana de los
@@ -379,11 +423,14 @@ paths:
           $ref: '#/components/responses/Error401'
         '404':
           $ref: '#/components/responses/Error404'
+        '503':
+          $ref: '#/components/responses/Error503'
 
   /analisis/{id}/cancelar:
     post:
       operationId: cancelarAnalisis
       summary: Cancelar el análisis
+      x-estado: hecha
       description: |
         Modal M03 de S03. Marca CANCELADO el análisis y su trabajo; el worker lo comprueba
         entre pasos. El alta vuelve a `CREADO`. Devuelve el análisis ya cancelado.
@@ -406,11 +453,14 @@ paths:
           $ref: '#/components/responses/Error401'
         '404':
           $ref: '#/components/responses/Error404'
+        '503':
+          $ref: '#/components/responses/Error503'
 
   /restaurantes/{id}/ficha:
     get:
       operationId: obtenerFicha
       summary: Ver la ficha del local
+      x-estado: hecha
       description: |
         S04 y S07. Junta el nombre del local, sus canales y la identidad (`ficha_marca`).
         Cada campo lleva su origen en `origenPorCampo` y cada canal el suyo. Si todavía
@@ -431,9 +481,12 @@ paths:
           $ref: '#/components/responses/Error401'
         '404':
           $ref: '#/components/responses/Error404'
+        '503':
+          $ref: '#/components/responses/Error503'
     patch:
       operationId: cambiarFicha
       summary: Cambiar campos de la ficha o confirmarla
+      x-estado: hecha
       description: |
         M04 de S04: se envían la `version` que tenía la pantalla y solo los campos que
         cambian. Cada campo cambiado pasa a origen `USUARIO` y la versión sube en 1.
@@ -474,11 +527,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error503'
 
   /restaurantes/{id}/resumen-google:
     get:
       operationId: obtenerResumenGoogle
       summary: Valoración del local en Google, en vivo
+      x-estado: hecha
       description: |
         S04 y S05. Se pide a Google en cada llamada y no se guarda. Si el local se dio
         de alta a mano (o Google ya no lo reconoce), `{disponible: false}` y la pantalla
@@ -504,18 +560,504 @@ paths:
         '503':
           $ref: '#/components/responses/Error503'
 
+  /auth/salir:
+    post:
+      operationId: cerrarSesion
+      summary: Cerrar la sesión
+      description: |
+        S13, «Cerrar sesión» (M13). La API cierra la sesión en Supabase Auth y el refresh
+        token deja de valer. Después el cliente borra DataStore o localStorage y vuelve a S01
+        con la pila vacía.
+
+        Si la sesión ya había caducado, el cliente la cierra igualmente en el móvil o el
+        navegador: no hace falta reintentar.
+
+        Pendiente de programar.
+      x-estado: pendiente
+      tags: [Auth]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Sesión cerrada.
+        '401':
+          $ref: '#/components/responses/Error401'
+        '503':
+          $ref: '#/components/responses/Error503'
+
+  /auth/recuperar:
+    post:
+      operationId: recuperarContrasena
+      summary: Pedir el correo para cambiar la contraseña [P1]
+      description: |
+        [P1] S01A, «¿Has olvidado la contraseña?». Supabase Auth envía el correo. Responde
+        202 exista o no la cuenta, para no revelar qué emails están registrados.
+
+        Pendiente de programar.
+      x-estado: pendiente
+      tags: [Auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecuperarPeticion'
+      responses:
+        '202':
+          description: Si la cuenta existe, el correo va en camino.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+
+  /perfil:
+    get:
+      operationId: obtenerPerfil
+      summary: Ver los datos de la cuenta
+      description: |
+        S13. Email y términos aceptados del usuario del JWT (`perfil_usuario`).
+
+        Pendiente de programar.
+      x-estado: pendiente
+      tags: [Perfil]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Datos de la cuenta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Perfil'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '503':
+          $ref: '#/components/responses/Error503'
+
+  /restaurantes/{id}/oportunidades:
+    get:
+      operationId: listarOportunidades
+      summary: Oportunidades de campaña del local
+      description: |
+        S05. Las propuestas de campaña que genera el paso 5 del análisis, con sus señales y
+        su confianza (D-11: ninguna cifra sin fuente). Por defecto devuelve las `NUEVA` y
+        `GUARDADA`, de la más reciente a la más antigua. No se pagina: son pocas.
+
+        Pendiente de programar (SOCIETY-77).
+      x-estado: pendiente
+      tags: [Oportunidades]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdRuta'
+        - name: estado
+          in: query
+          required: false
+          description: Estados separados por comas. Por defecto `NUEVA,GUARDADA`.
+          schema:
+            type: string
+            example: NUEVA,GUARDADA
+      responses:
+        '200':
+          description: Oportunidades del local. Vacío si no hay ninguna.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Oportunidad'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '503':
+          $ref: '#/components/responses/Error503'
+
+  /oportunidades/{id}:
+    get:
+      operationId: obtenerOportunidad
+      summary: Ver una oportunidad
+      description: |
+        S11, «Campaña propuesta». Solo si la oportunidad es de un local del usuario.
+
+        Pendiente de programar (SOCIETY-77).
+      x-estado: pendiente
+      tags: [Oportunidades]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdRuta'
+      responses:
+        '200':
+          description: La oportunidad.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Oportunidad'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '503':
+          $ref: '#/components/responses/Error503'
+    patch:
+      operationId: cambiarOportunidad
+      summary: Guardar o descartar una oportunidad
+      description: |
+        S11, botones «Guardar» y «Descartar». Una oportunidad `CONVERTIDA` (ya tiene
+        campaña) no cambia: 409 `CONFLICTO`. Devuelve la oportunidad como ha quedado.
+
+        Pendiente de programar (SOCIETY-77).
+      x-estado: pendiente
+      tags: [Oportunidades]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdRuta'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CambioOportunidadPeticion'
+      responses:
+        '200':
+          description: Oportunidad guardada o descartada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Oportunidad'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '503':
+          $ref: '#/components/responses/Error503'
+
+  /campanas:
+    post:
+      operationId: crearCampana
+      summary: Crear una campaña
+      description: |
+        - S11, `origen: OPORTUNIDAD`: crea la campaña en `BORRADOR` a partir de la
+          oportunidad, que pasa a `CONVERTIDA`. Responde 201 con la campaña y su
+          `ideaSugerida`, que S06 usa para precargar la idea y el tipo.
+        - [P1] S12, `origen: MANUAL`: crea la campaña en `PLANIFICANDO` y encola el trabajo
+          `PLAN_CAMPANA`, que propone de 2 a 4 piezas. Responde 202; la campaña queda `LISTA`
+          cuando el trabajo termina.
+
+        Si la oportunidad ya tiene campaña, 409 `CONFLICTO`.
+
+        Pendiente de programar.
+      x-estado: pendiente
+      tags: [Campanas]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/CampanaOportunidadPeticion'
+                - $ref: '#/components/schemas/CampanaMedidaPeticion'
+              discriminator:
+                propertyName: origen
+                mapping:
+                  OPORTUNIDAD: '#/components/schemas/CampanaOportunidadPeticion'
+                  MANUAL: '#/components/schemas/CampanaMedidaPeticion'
+      responses:
+        '201':
+          description: Campaña creada desde una oportunidad.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campana'
+        '202':
+          description: '[P1] Campaña a medida creada; el plan se está preparando.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campana'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '503':
+          $ref: '#/components/responses/Error503'
+    get:
+      operationId: listarCampanas
+      summary: Listar las campañas del local
+      description: |
+        Listado paginado en el backend (SOCIETY-105), de la más reciente a la más antigua.
+
+        Pendiente de programar.
+      x-estado: pendiente
+      tags: [Campanas]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RestauranteIdConsulta'
+        - name: estado
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/EstadoCampana'
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamano'
+      responses:
+        '200':
+          description: Una página de campañas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaCampanas'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '503':
+          $ref: '#/components/responses/Error503'
+
+  /campanas/{id}:
+    get:
+      operationId: obtenerCampana
+      summary: Ver una campaña
+      description: |
+        S06 (precarga la idea y el tipo cuando llega desde S11) y [P1] S11 para una campaña
+        a medida.
+
+        Pendiente de programar.
+      x-estado: pendiente
+      tags: [Campanas]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdRuta'
+      responses:
+        '200':
+          description: La campaña.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campana'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '503':
+          $ref: '#/components/responses/Error503'
+
+  /referencias-esteticas:
+    get:
+      operationId: listarReferencias
+      summary: Catálogo de referencias estéticas
+      description: |
+        S05 («Estilos que funcionan») y S07 («Elige las mejores»). Junta el catálogo del
+        equipo (`origen: EQUIPO`, sale del seed) y las referencias que ha subido el usuario
+        (`origen: USUARIO`). Cada `imagenUrl` es una URL firmada que caduca en 1 h.
+
+        Pendiente de programar (SOCIETY-77).
+      x-estado: pendiente
+      tags: [Referencias]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Referencias, primero las del usuario.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReferenciaEstetica'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '503':
+          $ref: '#/components/responses/Error503'
+    post:
+      operationId: crearReferencia
+      summary: Guardar una referencia subida por el usuario
+      description: |
+        S07, después de subir la imagen con la URL de `POST /recursos/subida`
+        (`destino: REFERENCIA`). La API comprueba que `storagePath` está en la carpeta del
+        usuario (`referencias/{userId}/`) y que el archivo existe. Solo sirve de inspiración:
+        nunca se publica.
+
+        Pendiente de programar (SOCIETY-77).
+      x-estado: pendiente
+      tags: [Referencias]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReferenciaPeticion'
+      responses:
+        '201':
+          description: Referencia guardada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReferenciaEstetica'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '503':
+          $ref: '#/components/responses/Error503'
+
+  /recursos/subida:
+    post:
+      operationId: pedirUrlSubida
+      summary: Pedir una URL firmada para subir una imagen
+      description: |
+        S07 (referencias) y S08 (fotos del local). Devuelve una URL de subida firmada de
+        Supabase Storage que vale 10 min. El cliente hace `PUT` del archivo directamente a
+        esa URL: la imagen no pasa por Vercel, que limita el cuerpo a 4,5 MB. Después
+        guarda los datos con `POST /recursos` o `POST /referencias-esteticas`.
+
+        Pendiente de programar (SOCIETY-77).
+      x-estado: pendiente
+      tags: [Recursos]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubidaPeticion'
+      responses:
+        '201':
+          description: URL de subida lista.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubidaRespuesta'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '503':
+          $ref: '#/components/responses/Error503'
+
+  /recursos:
+    post:
+      operationId: crearRecurso
+      summary: Guardar los datos de una foto ya subida
+      description: |
+        S08, después del `PUT` a la URL firmada. La API comprueba que `storagePath` está en
+        la carpeta del usuario (`recursos/{userId}/`) y que el archivo existe. Si ya hay un
+        recurso del local con el mismo `sha256`, no crea otro: responde 200 con el que ya
+        existía.
+
+        Pendiente de programar (SOCIETY-77).
+      x-estado: pendiente
+      tags: [Recursos]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecursoPeticion'
+      responses:
+        '200':
+          description: La foto ya estaba subida. Devuelve el recurso que ya existía.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recurso'
+        '201':
+          description: Foto registrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recurso'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '503':
+          $ref: '#/components/responses/Error503'
+    get:
+      operationId: listarRecursos
+      summary: Fotos del local
+      description: |
+        S08, «Ya subidas»: para reutilizar fotos en otra pieza. Cada `url` es una URL
+        firmada que caduca en 1 h. Paginado en el backend (SOCIETY-105), de la más reciente
+        a la más antigua.
+
+        Pendiente de programar (SOCIETY-77).
+      x-estado: pendiente
+      tags: [Recursos]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RestauranteIdConsulta'
+        - name: naturaleza
+          in: query
+          required: false
+          description: '`REAL` para las fotos del local; `GENERADO` para las imágenes de la IA.'
+          schema:
+            type: string
+            enum: [REAL, GENERADO]
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamano'
+      responses:
+        '200':
+          description: Una página de fotos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaRecursos'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '503':
+          $ref: '#/components/responses/Error503'
+
   /piezas:
     post:
       operationId: crearPieza
-      summary: Crear una pieza con lo elegido en S06, S07 y S08
+      summary: Crear una pieza (carrusel o historia)
       description: |
-        «Generar contenido» de S08, primer paso. Guarda la pieza en `BORRADOR` para el
-        local del usuario (D-13) con sus fotos en orden. Todavía no se genera nada:
-        después el cliente llama a `POST /piezas/{id}/generar`.
+        S08, «Generar contenido». Valida con zod y crea la pieza en `BORRADOR` con sus fotos
+        (`pieza_recurso`) en una transacción (SOCIETY-106). Después el cliente llama a
+        `POST /piezas/{id}/generar`.
 
-        Cada foto será una diapositiva: un carrusel lleva de 3 a 5 (D-16) y una historia,
-        de 1 a 3. Las fotos y la referencia tienen que ser del local (o del catálogo, en
-        el caso de la referencia); si no, 400.
+        Reglas (D-16):
+        - `CARRUSEL`: de 2 a 5 fotos y de 3 a 5 diapositivas (1080×1350).
+        - `HISTORIA`: de 1 a 3 fotos y de 1 a 3 pantallas (1080×1920).
+        - `condiciones` es obligatorio si `tipo` es `OFERTA` o `EVENTO`, con al menos un campo.
+          La IA no puede inventar precios ni fechas: solo usa los que escribe el dueño.
+
+        Pendiente de programar (SOCIETY-78).
+      x-estado: pendiente
       tags: [Piezas]
       security:
         - bearerAuth: []
@@ -524,38 +1066,193 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PiezaNuevaPeticion'
+              $ref: '#/components/schemas/PiezaPeticion'
       responses:
         '201':
-          description: Pieza creada en borrador.
+          description: Pieza creada en `BORRADOR`.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PiezaCreada'
+                $ref: '#/components/schemas/Pieza'
         '400':
           $ref: '#/components/responses/Error400'
         '401':
           $ref: '#/components/responses/Error401'
         '404':
-          description: '`NO_ENCONTRADO`: el usuario todavía no tiene local.'
+          description: |
+            `NO_ENCONTRADO`: el local, la campaña, la referencia o alguna foto no existen o no
+            son del usuario.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error503'
+    get:
+      operationId: listarPiezas
+      summary: Listar las piezas del local
+      description: |
+        Búsqueda, filtros, orden y paginación en el backend con Prisma (SOCIETY-105).
+        - S05, piezas recientes: `tamano=5`.
+        - [P1] S15, calendario: `desde` y `hasta` filtran por fecha prevista o de publicación.
+        Cada `miniaturaUrl` es una URL firmada que caduca en 1 h.
+
+        Pendiente de programar.
+      x-estado: pendiente
+      tags: [Piezas]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RestauranteIdConsulta'
+        - name: q
+          in: query
+          required: false
+          description: Busca en la idea de la pieza, sin distinguir mayúsculas.
+          schema:
+            type: string
+            maxLength: 100
+        - name: estado
+          in: query
+          required: false
+          description: Estados separados por comas.
+          schema:
+            type: string
+            example: GENERADA,APROBADA
+        - name: formato
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Formato'
+        - name: campanaId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: desde
+          in: query
+          required: false
+          description: '[P1] Fecha inicial (incluida), para el calendario.'
+          schema:
+            type: string
+            format: date
+        - name: hasta
+          in: query
+          required: false
+          description: '[P1] Fecha final (incluida), para el calendario.'
+          schema:
+            type: string
+            format: date
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [creada_desc, creada_asc, fecha_asc]
+            default: creada_desc
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamano'
+      responses:
+        '200':
+          description: Una página de piezas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaPiezas'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '503':
+          $ref: '#/components/responses/Error503'
+
+  /piezas/{id}:
+    get:
+      operationId: obtenerPieza
+      summary: Ver una pieza con sus diapositivas
+      description: |
+        S09 la llama cada 3 s mientras la pieza está `GENERANDO`, y S09P cada 3 s mientras
+        está `PUBLICANDO`. Cada `imagenUrl` es una URL firmada que caduca en 1 h.
+        `tiempoRestanteSeg` solo aparece mientras se genera (D-19).
+
+        Pendiente de programar.
+      x-estado: pendiente
+      tags: [Piezas]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdRuta'
+      responses:
+        '200':
+          description: La pieza.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pieza'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '503':
+          $ref: '#/components/responses/Error503'
+    patch:
+      operationId: cambiarPieza
+      summary: Editar el pie y aprobar la pieza
+      description: |
+        S09P: guarda el pie, los hashtags y el texto alternativo, y con `estado: APROBADA`
+        deja la pieza lista para publicar. Solo si la pieza está `GENERADA`, `APROBADA` o
+        `ERROR_PUBLICACION`; si no, 409 `CONFLICTO`.
+
+        Si el pie trae precios o fechas que no están en las `condiciones`, se guarda igual y
+        la respuesta lo avisa en `avisos`.
+
+        Pendiente de programar.
+      x-estado: pendiente
+      tags: [Piezas]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdRuta'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CambioPiezaPeticion'
+      responses:
+        '200':
+          description: Pieza guardada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pieza'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '503':
+          $ref: '#/components/responses/Error503'
 
   /piezas/{id}/generar:
     post:
       operationId: generarPieza
-      summary: Encolar la generación de la pieza
+      summary: Generar las imágenes y los textos de la pieza
       description: |
-        «Generar contenido» de S08, segundo paso. Crea una diapositiva por foto, deja la
-        pieza en `GENERANDO` y encola un trabajo PLAN_PIEZA para el worker. Responde
-        enseguida con 202.
+        S08 y «Reintentar» en S09. Comprueba el límite de 40 imágenes al día por local
+        (D-32), pone la pieza en `GENERANDO` y encola el trabajo `PLAN_PIEZA`. Responde
+        enseguida con 202; el progreso se sigue con `GET /piezas/{id}`.
 
-        - Si la pieza ya está `GENERANDO`, no encola otra vez: responde 202 igual.
-        - Si ya pasó de ahí (`LISTA`, `ERROR`, `PUBLICADA`), 409 `CONFLICTO`.
-        - Como máximo 40 imágenes generadas por local en las últimas 24 horas (D-32):
-          si esta pieza pasa del límite, 429 `LIMITE_ALCANZADO`.
+        Solo si la pieza está `BORRADOR` o `ERROR_GENERACION`; si ya se está generando,
+        devuelve 202 igualmente sin encolar otro trabajo.
+
+        Pendiente de programar (SOCIETY-78).
+      x-estado: pendiente
       tags: [Piezas]
       security:
         - bearerAuth: []
@@ -563,23 +1260,289 @@ paths:
         - $ref: '#/components/parameters/IdRuta'
       responses:
         '202':
-          description: Pieza en cola.
+          description: Generación en cola.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PiezaCreada'
+                $ref: '#/components/schemas/PiezaEnCola'
         '401':
           $ref: '#/components/responses/Error401'
         '404':
           $ref: '#/components/responses/Error404'
         '409':
-          description: '`CONFLICTO`: la pieza ya se generó.'
+          $ref: '#/components/responses/Error409'
+        '429':
+          description: '`LIMITE_ALCANZADO`: el local ya ha generado 40 imágenes hoy (D-32).'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error503'
+
+  /piezas/{id}/diapositivas/{n}/regenerar:
+    post:
+      operationId: regenerarDiapositiva
+      summary: Pedir un cambio en una diapositiva
+      description: |
+        S09, «¿Cambiar algo?». Cada diapositiva admite 3 cambios (D-17) y cuentan para el
+        límite de 40 imágenes al día (D-32). Suma un cambio, pone la diapositiva en
+        `GENERANDO` y encola un trabajo `IMAGEN_DIAPOSITIVA` con el comentario.
+
+        Solo si la pieza está `GENERADA`; si no, 409 `CONFLICTO`.
+
+        Pendiente de programar.
+      x-estado: pendiente
+      tags: [Piezas]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdRuta'
+        - name: n
+          in: path
+          required: true
+          description: Posición de la diapositiva, empezando en 1.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegenerarPeticion'
+      responses:
+        '202':
+          description: Cambio en cola. Devuelve la diapositiva en `GENERANDO`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Diapositiva'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
         '429':
-          $ref: '#/components/responses/Error429'
+          description: |
+            `LIMITE_ALCANZADO`: esa diapositiva ya lleva 3 cambios (D-17) o el local ya ha
+            generado 40 imágenes hoy (D-32).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error503'
+
+  /piezas/{id}/publicar-instagram:
+    post:
+      operationId: publicarEnInstagram
+      summary: Publicar la pieza en Instagram
+      description: |
+        S09P, «Publicar en Instagram». Exige la pieza `APROBADA` (o `ERROR_PUBLICACION`, para
+        reintentar) y la cuenta de Instagram `CONECTADA`. En una transacción pone la pieza en
+        `PUBLICANDO` y encola el trabajo `PUBLICAR_INSTAGRAM` (SOCIETY-106). El resultado se
+        sigue con `GET /piezas/{id}`: `PUBLICADA_API` con `igPermalink`, o
+        `ERROR_PUBLICACION` con `publicacionError`.
+
+        Pendiente de programar (SOCIETY-93).
+      x-estado: pendiente
+      tags: [Piezas]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdRuta'
+      responses:
+        '202':
+          description: Publicación en cola.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PiezaEnCola'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          description: |
+            - `INSTAGRAM_NO_CONECTADO`: no hay cuenta conectada. La pantalla abre M09P.
+            - `INSTAGRAM_CADUCADO`: el token caducó o se revocó. Hay que volver a conectar.
+            - `CONFLICTO`: la pieza no está aprobada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error503'
+
+  /piezas/{id}/marcar-publicada:
+    post:
+      operationId: marcarPublicada
+      summary: Marcar la pieza como publicada a mano
+      description: |
+        S09P, respaldo «Prefiero publicarlo yo» y después «Ya lo he publicado». Pone la pieza
+        en `PUBLICADA_MANUAL` y guarda `publicadaEn`. Solo si está `GENERADA`, `APROBADA` o
+        `ERROR_PUBLICACION`; si no, 409 `CONFLICTO`.
+
+        Pendiente de programar.
+      x-estado: pendiente
+      tags: [Piezas]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdRuta'
+      responses:
+        '200':
+          description: Pieza marcada como publicada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pieza'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '503':
+          $ref: '#/components/responses/Error503'
+
+  /instagram/conexiones:
+    post:
+      operationId: conectarInstagram
+      summary: Empezar la conexión con Instagram
+      description: |
+        S13, S04 y S09P (M09P). Guarda un `oauth_estado` con un `state` aleatorio que vale
+        10 min y devuelve la URL de Instagram Login con los permisos
+        `instagram_business_basic` e `instagram_business_content_publish`. Android la abre
+        en una Custom Tab y la web redirige. Al aceptar, Instagram vuelve a
+        `GET /instagram/callback`.
+
+        Con acceso estándar de Meta solo funcionan las cuentas con rol en la app (la cuenta
+        de pruebas del equipo, D-37).
+
+        Pendiente de programar (SOCIETY-92).
+      x-estado: pendiente
+      tags: [Instagram]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConexionPeticion'
+      responses:
+        '201':
+          description: URL de autorización lista.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConexionRespuesta'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '503':
+          $ref: '#/components/responses/Error503'
+
+  /instagram/callback:
+    get:
+      operationId: volverDeInstagram
+      summary: Vuelta de Instagram Login (la llama Instagram)
+      description: |
+        Ruta pública: la abre el navegador del usuario cuando Instagram lo devuelve. No la
+        llaman los clientes. Comprueba el `state` (que exista, no haya caducado y no se haya
+        usado), cambia el `code` por un token corto y este por uno largo de 60 días, lee el
+        usuario y el tipo de cuenta, cifra el token (AES-256-GCM) y lo guarda en
+        `cuenta_social`. El token nunca llega al cliente.
+
+        Siempre responde con una redirección al cliente que empezó la conexión:
+        - Android: `society://instagram?resultado=ok|error&retorno=S13|S04|S09P`, con
+          `motivo` si hay error.
+        - Web: `/perfil?instagram=ok|error` o `/contenido/{piezaId}/publicar?instagram=ok|error`
+          si `retorno` es S09P.
+
+        `motivo`: `CANCELADO` (el usuario no aceptó), `CUENTA_NO_PROFESIONAL` o `ERROR`.
+
+        Pendiente de programar (SOCIETY-92).
+      x-estado: pendiente
+      tags: [Instagram]
+      security: []
+      parameters:
+        - name: code
+          in: query
+          required: false
+          description: Código de autorización de Instagram. No viene si el usuario cancela.
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          description: El `state` que generó `POST /instagram/conexiones`.
+          schema:
+            type: string
+        - name: error
+          in: query
+          required: false
+          description: Lo pone Instagram cuando el usuario cancela.
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirección a la app o al panel web con el resultado.
+          headers:
+            Location:
+              schema:
+                type: string
+              example: society://instagram?resultado=ok&retorno=S13
+
+  /instagram/cuenta:
+    get:
+      operationId: obtenerCuentaInstagram
+      summary: Estado de la cuenta de Instagram
+      description: |
+        S13, S09P y S04. Sin el token. Si no hay cuenta conectada, `{conectada: false}`.
+
+        Pendiente de programar (SOCIETY-92).
+      x-estado: pendiente
+      tags: [Instagram]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Estado de la cuenta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CuentaInstagram'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '503':
+          $ref: '#/components/responses/Error503'
+    delete:
+      operationId: desconectarInstagram
+      summary: Desconectar Instagram
+      description: |
+        S13, «Desconectar». Borra el token y marca la cuenta `REVOCADA`. Si no había cuenta,
+        responde 204 igualmente.
+
+        Pendiente de programar (SOCIETY-92).
+      x-estado: pendiente
+      tags: [Instagram]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Instagram desconectado.
+        '401':
+          $ref: '#/components/responses/Error401'
+        '503':
+          $ref: '#/components/responses/Error503'
 
 components:
   securitySchemes:
@@ -1006,74 +1969,736 @@ components:
           type: string
           description: Enlace a la ficha en Google Maps, para la atribución.
 
-    PiezaNuevaPeticion:
+    RecuperarPeticion:
       type: object
-      description: Un campo desconocido da 400.
-      required: [formato, idea, tipo, referenciaId, recursoIds, derechosAceptados]
-      additionalProperties: false
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+
+    Perfil:
+      type: object
+      required: [email, terminosVersion, terminosAceptadosEn]
+      properties:
+        email:
+          type: string
+          format: email
+        terminosVersion:
+          type: string
+          example: '2026-11'
+        terminosAceptadosEn:
+          type: string
+          format: date-time
+
+    Confianza:
+      type: string
+      description: |
+        Cuánto se sabe de una oportunidad (D-11). `OBSERVADO`: lo dicen los datos;
+        `ESTIMADO`: se deduce de ellos; `HIPOTESIS`: hay que confirmarlo con el dueño.
+      enum: [OBSERVADO, ESTIMADO, HIPOTESIS]
+
+    Formato:
+      type: string
+      description: '`CARRUSEL`: de 3 a 5 imágenes 1080×1350. `HISTORIA`: de 1 a 3 pantallas 1080×1920 (D-16).'
+      enum: [CARRUSEL, HISTORIA]
+
+    TipoPieza:
+      type: string
+      enum: [PLATO_ESTRELLA, NOVEDAD, OFERTA, EVENTO]
+
+    PiezaSugerida:
+      type: object
+      required: [formato, idea, tipo]
       properties:
         formato:
+          $ref: '#/components/schemas/Formato'
+        idea:
           type: string
-          enum: [CARRUSEL, HISTORIA]
+          example: Carrusel con los tres platos de cuchara de la carta de invierno
+        tipo:
+          type: string
+          maxLength: 40
+          description: |
+            Tipo que sugiere la IA, en texto libre. S06 lo preselecciona si coincide con uno de
+            `TipoPieza`; si no, el dueño lo elige.
+          example: PLATO_ESTRELLA
+
+    Oportunidad:
+      type: object
+      description: Propuesta de campaña del paso 5 del análisis (tabla `oportunidad`).
+      required: [id, restauranteId, titulo, categoria, motivo, confianza, senales, faltaConfirmar, piezasSugeridas, estado, creadaEn]
+      properties:
+        id:
+          type: string
+          format: uuid
+        restauranteId:
+          type: string
+          format: uuid
+        titulo:
+          type: string
+          example: Platos de cuchara para el invierno
+        categoria:
+          type: string
+          enum: [PRODUCTO, EXPERIENCIA, NOVEDAD, PARTICIPACION, EVENTO, FIDELIZACION]
+        motivo:
+          type: string
+        confianza:
+          $ref: '#/components/schemas/Confianza'
+        senales:
+          type: array
+          minItems: 1
+          description: Por qué se propone. Cada señal dice de dónde sale (D-11).
+          items:
+            type: object
+            required: [texto, fuente]
+            properties:
+              texto:
+                type: string
+                example: Varias reseñas recientes piden el potaje
+              fuente:
+                type: string
+                enum: [DATOS_ALTA, GOOGLE_FICHA, WEB]
+              periodo:
+                type: string
+                example: Últimos 3 meses
+        faltaConfirmar:
+          type: array
+          description: Lo que el dueño tiene que confirmar antes de crear la campaña.
+          items:
+            type: string
+          example: [Qué platos de invierno hay en la carta]
+        objetivo:
+          type: string
+        periodo:
+          type: string
+        piezasSugeridas:
+          type: array
+          items:
+            $ref: '#/components/schemas/PiezaSugerida'
+        estado:
+          type: string
+          enum: [NUEVA, GUARDADA, DESCARTADA, CONVERTIDA]
+        creadaEn:
+          type: string
+          format: date-time
+
+    CambioOportunidadPeticion:
+      type: object
+      required: [estado]
+      additionalProperties: false
+      properties:
+        estado:
+          type: string
+          enum: [GUARDADA, DESCARTADA]
+
+    EstadoCampana:
+      type: string
+      description: '`BORRADOR` al crearla desde una oportunidad; [P1] `PLANIFICANDO` mientras el trabajo `PLAN_CAMPANA` prepara el plan y `LISTA` cuando termina.'
+      enum: [BORRADOR, PLANIFICANDO, LISTA]
+
+    CampanaOportunidadPeticion:
+      type: object
+      description: Campaña desde una oportunidad (S11).
+      required: [origen, oportunidadId]
+      properties:
+        origen:
+          type: string
+          enum: [OPORTUNIDAD]
+        oportunidadId:
+          type: string
+          format: uuid
+
+    CampanaMedidaPeticion:
+      type: object
+      description: '[P1] Campaña a medida (S12). `fechaFin` ≥ `fechaInicio` ≥ hoy.'
+      required: [origen, restauranteId, objetivo, producto, fechaInicio, fechaFin]
+      properties:
+        origen:
+          type: string
+          enum: [MANUAL]
+        restauranteId:
+          type: string
+          format: uuid
+        objetivo:
+          type: string
+          enum: [ATRAER, PROMOCIONAR_PRODUCTO, FIDELIZAR, EVENTO, NOTORIEDAD, PARTICIPACION]
+        producto:
+          type: string
+          minLength: 3
+          maxLength: 80
+        mensaje:
+          type: string
+          maxLength: 200
+        fechaInicio:
+          type: string
+          format: date
+        fechaFin:
+          type: string
+          format: date
+        formatos:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Formato'
+
+    Campana:
+      type: object
+      required: [id, restauranteId, origen, nombre, estado, piezasSugeridas, creadaEn]
+      properties:
+        id:
+          type: string
+          format: uuid
+        restauranteId:
+          type: string
+          format: uuid
+        origen:
+          type: string
+          enum: [OPORTUNIDAD, MANUAL]
+        oportunidadId:
+          type: string
+          format: uuid
+          description: Solo si `origen` es `OPORTUNIDAD`.
+        nombre:
+          type: string
+        objetivo:
+          type: string
+        estado:
+          $ref: '#/components/schemas/EstadoCampana'
+        ideaSugerida:
+          description: Lo que S06 precarga (idea y tipo). Solo en campañas de una oportunidad.
+          allOf:
+            - $ref: '#/components/schemas/PiezaSugerida'
+        piezasSugeridas:
+          type: array
+          items:
+            $ref: '#/components/schemas/PiezaSugerida'
+        producto:
+          type: string
+          description: '[P1] Solo en campañas a medida.'
+        mensaje:
+          type: string
+          description: '[P1] Solo en campañas a medida.'
+        fechaInicio:
+          type: string
+          format: date
+        fechaFin:
+          type: string
+          format: date
+        creadaEn:
+          type: string
+          format: date-time
+
+    PaginaCampanas:
+      type: object
+      required: [datos, total, pagina, tamano]
+      properties:
+        datos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Campana'
+        total:
+          type: integer
+          minimum: 0
+          description: Total de campañas con esos filtros, en todas las páginas.
+        pagina:
+          type: integer
+          minimum: 1
+        tamano:
+          type: integer
+          minimum: 1
+
+    ReferenciaEstetica:
+      type: object
+      required: [id, origen, titulo, imagenUrl, etiquetas]
+      properties:
+        id:
+          type: string
+          format: uuid
+        origen:
+          type: string
+          enum: [EQUIPO, USUARIO]
+          description: '`EQUIPO`: catálogo de Society. `USUARIO`: subida por el dueño.'
+        titulo:
+          type: string
+          example: Bodegón con luz natural
+        imagenUrl:
+          type: string
+          format: uri
+          description: URL firmada que caduca en 1 h. No se guarda.
+        etiquetas:
+          type: array
+          items:
+            type: string
+          example: [luz natural, madera]
+
+    ReferenciaPeticion:
+      type: object
+      required: [storagePath, titulo]
+      additionalProperties: false
+      properties:
+        storagePath:
+          type: string
+          description: El `storagePath` que devolvió `POST /recursos/subida`.
+          example: referencias/1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed/7c9e6679-7425-40de-944b-e07fc1f90ae7.jpg
+        titulo:
+          type: string
+          minLength: 1
+          maxLength: 60
+
+    Mime:
+      type: string
+      description: Las fotos del local se convierten a JPEG en el dispositivo; las referencias pueden ser PNG.
+      enum: [image/jpeg, image/png]
+
+    SubidaPeticion:
+      type: object
+      required: [destino, mime]
+      additionalProperties: false
+      properties:
+        destino:
+          type: string
+          enum: [RECURSO, REFERENCIA]
+          description: '`RECURSO`: foto del local (bucket `recursos`). `REFERENCIA`: inspiración (bucket `referencias`).'
+        mime:
+          $ref: '#/components/schemas/Mime'
+
+    SubidaRespuesta:
+      type: object
+      required: [urlSubida, storagePath, caducaEn]
+      properties:
+        urlSubida:
+          type: string
+          format: uri
+          description: Se hace `PUT` del archivo aquí, con la cabecera `Content-Type` del `mime`.
+        storagePath:
+          type: string
+          description: Dónde queda el archivo. Se envía después a `POST /recursos` o `POST /referencias-esteticas`.
+          example: recursos/1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed/0f8fad5b-d9cb-469f-a165-70867728950e.jpg
+        caducaEn:
+          type: string
+          format: date-time
+          description: La URL vale 10 min.
+
+    RecursoPeticion:
+      type: object
+      description: Datos de la foto, medidos en el dispositivo antes de subirla.
+      required: [restauranteId, storagePath, mime, ancho, alto, bytes, sha256, procedencia, derechosConfirmados]
+      additionalProperties: false
+      properties:
+        restauranteId:
+          type: string
+          format: uuid
+        storagePath:
+          type: string
+        mime:
+          $ref: '#/components/schemas/Mime'
+        ancho:
+          type: integer
+          minimum: 1
+        alto:
+          type: integer
+          minimum: 1
+        bytes:
+          type: integer
+          minimum: 1
+          maximum: 10485760
+          description: Como mucho 10 MB.
+        sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: Huella del archivo. Evita guardar dos veces la misma foto.
+        procedencia:
+          type: string
+          enum: [GALERIA, CAMARA]
+        derechosConfirmados:
+          type: boolean
+          enum: [true]
+          description: Casilla «Tengo derechos y permiso de las personas que salen». Tiene que ser `true`.
+
+    Recurso:
+      type: object
+      required: [id, url, mime, ancho, alto, bytes, naturaleza, creadoEn]
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+          description: URL firmada que caduca en 1 h. No se guarda.
+        mime:
+          $ref: '#/components/schemas/Mime'
+        ancho:
+          type: integer
+        alto:
+          type: integer
+        bytes:
+          type: integer
+        naturaleza:
+          type: string
+          enum: [REAL, GENERADO]
+          description: '`REAL`: foto del local. `GENERADO`: imagen de la IA.'
+        procedencia:
+          type: string
+          enum: [GALERIA, CAMARA]
+          description: Solo en las fotos reales.
+        creadoEn:
+          type: string
+          format: date-time
+
+    PaginaRecursos:
+      type: object
+      required: [datos, total, pagina, tamano]
+      properties:
+        datos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Recurso'
+        total:
+          type: integer
+          minimum: 0
+        pagina:
+          type: integer
+          minimum: 1
+        tamano:
+          type: integer
+          minimum: 1
+
+    Condiciones:
+      type: object
+      description: |
+        Lo que la IA puede decir de precios, fechas y límites: solo lo que escribe el dueño.
+        Al menos un campo. Obligatorio si `tipo` es `OFERTA` o `EVENTO`.
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        precio:
+          type: string
+          maxLength: 120
+          example: 2x1 en cañas
+        fechas:
+          type: string
+          maxLength: 120
+          example: Del 10 al 14 de febrero
+        limites:
+          type: string
+          maxLength: 120
+          example: Hasta agotar existencias
+
+    PiezaPeticion:
+      type: object
+      required: [restauranteId, formato, idea, tipo, referenciaId, recursoIds, numDiapositivas, derechosConfirmados]
+      additionalProperties: false
+      properties:
+        restauranteId:
+          type: string
+          format: uuid
+        campanaId:
+          type: string
+          format: uuid
+          description: Solo si viene de S11.
+        formato:
+          $ref: '#/components/schemas/Formato'
         idea:
           type: string
           minLength: 10
           maxLength: 300
         tipo:
-          type: string
-          enum: [PLATO_ESTRELLA, NOVEDAD, OFERTA, EVENTO]
+          $ref: '#/components/schemas/TipoPieza'
         condiciones:
           $ref: '#/components/schemas/Condiciones'
         referenciaId:
           type: string
           format: uuid
-          description: La referencia estética elegida en S07 (exactamente una).
+          description: Exactamente una referencia, del catálogo o subida.
         recursoIds:
           type: array
-          description: |
-            Fotos del local en el orden de las diapositivas, sin repetir.
-            De 3 a 5 si es CARRUSEL y de 1 a 3 si es HISTORIA.
           minItems: 1
+          maxItems: 5
+          uniqueItems: true
+          description: Fotos del local, en orden. Carrusel de 2 a 5; historia de 1 a 3.
+          items:
+            type: string
+            format: uuid
+        numDiapositivas:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Carrusel de 3 a 5; historia de 1 a 3.
+        derechosConfirmados:
+          type: boolean
+          enum: [true]
+
+    EstadoPieza:
+      type: string
+      description: |
+        `BORRADOR` → `GENERANDO` → `GENERADA` (o `ERROR_GENERACION`) → `APROBADA` →
+        `PUBLICANDO` → `PUBLICADA_API` (o `ERROR_PUBLICACION`). `PUBLICADA_MANUAL` si el dueño
+        la publica él mismo.
+      enum: [BORRADOR, GENERANDO, GENERADA, ERROR_GENERACION, APROBADA, PUBLICANDO, PUBLICADA_API, PUBLICADA_MANUAL, ERROR_PUBLICACION]
+
+    Diapositiva:
+      type: object
+      required: [posicion, estado, regeneracionesUsadas]
+      properties:
+        posicion:
+          type: integer
+          minimum: 1
+          maximum: 5
+        estado:
+          type: string
+          enum: [PENDIENTE, GENERANDO, GENERADA, ERROR]
+        funcion:
+          type: string
+          description: Papel de la diapositiva en la pieza, según el plan de la IA.
+          example: Portada
+        texto:
+          type: string
+          description: Texto que lleva la imagen.
+        imagenUrl:
+          type: string
+          format: uri
+          description: URL firmada que caduca en 1 h. Solo cuando está `GENERADA`.
+        regeneracionesUsadas:
+          type: integer
+          minimum: 0
+          maximum: 3
+          description: Cambios pedidos. Con 3 ya no admite más (D-17).
+        error:
+          type: string
+          enum: [MODERACION, PROVEEDOR_NO_DISPONIBLE, INTERNO]
+          description: Solo si está en `ERROR`. `MODERACION`, la imagen no cumple las normas del proveedor.
+
+    Pieza:
+      type: object
+      required: [id, restauranteId, formato, idea, tipo, referenciaId, estado, diapositivas, hashtags, etiquetaIa, creadaEn]
+      properties:
+        id:
+          type: string
+          format: uuid
+        restauranteId:
+          type: string
+          format: uuid
+        campanaId:
+          type: string
+          format: uuid
+        formato:
+          $ref: '#/components/schemas/Formato'
+        idea:
+          type: string
+        tipo:
+          $ref: '#/components/schemas/TipoPieza'
+        condiciones:
+          $ref: '#/components/schemas/Condiciones'
+        referenciaId:
+          type: string
+          format: uuid
+        estado:
+          $ref: '#/components/schemas/EstadoPieza'
+        tiempoRestanteSeg:
+          type: integer
+          minimum: 0
+          description: Estimación en segundos (D-19). Solo mientras está `GENERANDO`.
+        diapositivas:
+          type: array
+          description: Vacío hasta que el trabajo `PLAN_PIEZA` crea el plan.
+          items:
+            $ref: '#/components/schemas/Diapositiva'
+        pie:
+          type: string
+          description: Propuesto por la IA y editable en S09P. No se usa en historias.
+        hashtags:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+          example: ['#malaga', '#tapas']
+        textoAlt:
+          type: string
+        etiquetaIa:
+          type: boolean
+          enum: [true]
+          description: La pantalla muestra «Contenido creado con IA».
+        fechaPrevista:
+          type: string
+          format: date
+          description: '[P1] Para el calendario.'
+        origenPublicacion:
+          type: string
+          enum: [API, MANUAL]
+        publicadaEn:
+          type: string
+          format: date-time
+        igPermalink:
+          type: string
+          format: uri
+          description: Enlace a la publicación en Instagram. Solo en `PUBLICADA_API`.
+        publicacionError:
+          type: string
+          description: Motivo legible. Solo en `ERROR_PUBLICACION`.
+        avisos:
+          type: array
+          description: |
+            Solo en la respuesta de `PATCH /piezas/{id}`: precios o fechas del pie que no están
+            en las `condiciones`. La pieza se guarda igual.
+          items:
+            type: string
+        creadaEn:
+          type: string
+          format: date-time
+
+    PiezaResumen:
+      type: object
+      description: Lo que muestran S05 (piezas recientes) y [P1] S15 (calendario).
+      required: [id, formato, idea, estado, creadaEn]
+      properties:
+        id:
+          type: string
+          format: uuid
+        formato:
+          $ref: '#/components/schemas/Formato'
+        idea:
+          type: string
+        estado:
+          $ref: '#/components/schemas/EstadoPieza'
+        miniaturaUrl:
+          type: string
+          format: uri
+          description: Primera diapositiva generada (URL firmada de 1 h). Ausente si aún no hay.
+        fechaPrevista:
+          type: string
+          format: date
+        publicadaEn:
+          type: string
+          format: date-time
+        creadaEn:
+          type: string
+          format: date-time
+
+    PaginaPiezas:
+      type: object
+      required: [datos, total, pagina, tamano]
+      properties:
+        datos:
+          type: array
+          items:
+            $ref: '#/components/schemas/PiezaResumen'
+        total:
+          type: integer
+          minimum: 0
+        pagina:
+          type: integer
+          minimum: 1
+        tamano:
+          type: integer
+          minimum: 1
+
+    CambioPiezaPeticion:
+      type: object
+      description: Al menos un campo. Un campo desconocido da 400.
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        pie:
+          type: string
+          minLength: 1
+          maxLength: 2200
+        hashtags:
+          type: array
           maxItems: 5
           uniqueItems: true
           items:
             type: string
-            format: uuid
-        derechosAceptados:
-          type: boolean
-          enum: [true]
-          description: Casilla de S08 «Tengo derechos sobre estas fotos…».
+            pattern: '^#[A-Za-z0-9_áéíóúüñÁÉÍÓÚÜÑ]{1,30}$'
+        textoAlt:
+          type: string
+          maxLength: 1000
+        estado:
+          type: string
+          enum: [APROBADA]
+          description: Aprueba la pieza para publicarla.
+        fechaPrevista:
+          type: string
+          format: date
+          description: '[P1] Programar la pieza en el calendario.'
 
-    Condiciones:
+    PiezaEnCola:
       type: object
-      description: |
-        Obligatorias si el tipo es OFERTA o EVENTO, con al menos un campo. La IA solo usa
-        estos datos: nunca inventa precios ni fechas.
-      additionalProperties: false
-      properties:
-        precio:
-          type: string
-          minLength: 1
-          maxLength: 120
-        fechas:
-          type: string
-          minLength: 1
-          maxLength: 120
-        limites:
-          type: string
-          minLength: 1
-          maxLength: 120
-
-    PiezaCreada:
-      type: object
+      description: Respuesta de las operaciones largas de una pieza.
       required: [id, estado]
       properties:
         id:
           type: string
           format: uuid
         estado:
+          $ref: '#/components/schemas/EstadoPieza'
+
+    RegenerarPeticion:
+      type: object
+      required: [comentario]
+      additionalProperties: false
+      properties:
+        comentario:
           type: string
-          enum: [BORRADOR, GENERANDO]
+          minLength: 3
+          maxLength: 300
+          example: Que se vea más la tapa y menos el fondo
+
+    ConexionPeticion:
+      type: object
+      required: [cliente, retorno]
+      additionalProperties: false
+      properties:
+        cliente:
+          type: string
+          enum: [ANDROID, WEB]
+          description: Decide a dónde vuelve el callback.
+        retorno:
+          type: string
+          enum: [S13, S04, S09P]
+          description: Pantalla a la que se vuelve.
+        piezaId:
+          type: string
+          format: uuid
+          description: Obligatorio si `retorno` es `S09P`.
+
+    ConexionRespuesta:
+      type: object
+      required: [urlAutorizacion, caducaEn]
+      properties:
+        urlAutorizacion:
+          type: string
+          format: uri
+          description: URL de Instagram Login. Lleva `client_id`, `redirect_uri`, `scope` y `state`.
+        caducaEn:
+          type: string
+          format: date-time
+          description: El `state` vale 10 min.
+
+    CuentaInstagram:
+      type: object
+      required: [conectada]
+      properties:
+        conectada:
+          type: boolean
+          description: '`true` solo si `estado` es `CONECTADA`.'
+        usuario:
+          type: string
+          example: boquerondorado
+        tipoCuenta:
+          type: string
+          enum: [BUSINESS, CREATOR]
+        estado:
+          type: string
+          enum: [CONECTADA, CADUCADA, REVOCADA]
+          description: Ausente si nunca se ha conectado una cuenta.
+        expiraEn:
+          type: string
+          format: date-time
+          description: Cuándo caduca el token. El worker lo renueva antes (RENOVAR_TOKENS_IG).
 
     Error:
       type: object
@@ -1086,10 +2711,11 @@ components:
             code:
               type: string
               description: |
-                Código común de error. Android y la web lo traducen a su error interno.
-                Códigos de estas rutas: `VALIDACION`, `SESION_CADUCADA`,
-                `CREDENCIALES_INCORRECTAS`, `NO_ENCONTRADO`, `DUPLICADO`, `CONFLICTO`,
-                `LIMITE_ALCANZADO`, `PROVEEDOR_NO_DISPONIBLE` e `INTERNO`.
+                Código común de error. Android y la web lo traducen a su error interno:
+                `VALIDACION` (400), `SESION_CADUCADA` (401), `CREDENCIALES_INCORRECTAS` (401),
+                `NO_ENCONTRADO` (404), `DUPLICADO` (409), `CONFLICTO` (409),
+                `INSTAGRAM_NO_CONECTADO` (409), `INSTAGRAM_CADUCADO` (409), `MODERACION` (422),
+                `LIMITE_ALCANZADO` (429), `PROVEEDOR_NO_DISPONIBLE` (503) e `INTERNO` (500).
             message:
               type: string
               description: Mensaje legible. Nunca incluye claves ni respuestas de Google.
@@ -1113,13 +2739,23 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Error429:
-      description: Demasiadas peticiones.
+      description: '`LIMITE_ALCANZADO`: demasiadas peticiones.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error409:
+      description: |
+        `CONFLICTO`: el recurso no está en un estado que permita el cambio (por ejemplo, una
+        oportunidad que ya tiene campaña o una pieza que no está aprobada).
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
     Error503:
-      description: El proveedor (API de Google) no está disponible.
+      description: |
+        `PROVEEDOR_NO_DISPONIBLE`: un servicio externo (Supabase Auth, Google, Gemini,
+        Higgsfield o Instagram) no responde. Se puede reintentar.
       content:
         application/json:
           schema:
@@ -1145,3 +2781,30 @@ components:
       schema:
         type: string
         format: uuid
+    RestauranteIdConsulta:
+      name: restauranteId
+      in: query
+      required: true
+      description: El local del usuario (`restaurante.id` de `/restaurantes/mio`). Si no es suyo, 404.
+      schema:
+        type: string
+        format: uuid
+    Pagina:
+      name: pagina
+      in: query
+      required: false
+      description: Página que se pide, empezando en 1.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Tamano:
+      name: tamano
+      in: query
+      required: false
+      description: Elementos por página.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
