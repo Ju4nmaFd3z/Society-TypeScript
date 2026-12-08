@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { comprobarSalud } from '../services/salud.service.js';
+import { comprobarSalud } from '../services/salud.services.js';
 
 // Controlador: traduce entre HTTP y el servicio. Lee la petición,
 // llama al servicio y decide el código y el cuerpo de la respuesta.
