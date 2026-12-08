@@ -619,17 +619,21 @@ export interface paths {
         put?: never;
         /**
          * Crear una pieza (carrusel o historia)
-         * @description S08, «Generar contenido». Valida con zod y crea la pieza en `BORRADOR` con sus fotos
-         *     (`pieza_recurso`) en una transacción (SOCIETY-106). Después el cliente llama a
+         * @description S08, «Generar contenido», primer paso. Valida con zod y guarda la pieza en
+         *     `BORRADOR` para el local del usuario (D-13), con sus fotos en orden
+         *     (`pieza_recurso`). Todavía no se genera nada: después el cliente llama a
          *     `POST /piezas/{id}/generar`.
          *
-         *     Reglas (D-16):
-         *     - `CARRUSEL`: de 2 a 5 fotos y de 3 a 5 diapositivas (1080×1350).
-         *     - `HISTORIA`: de 1 a 3 fotos y de 1 a 3 pantallas (1080×1920).
+         *     Reglas (D-16): cada foto será una diapositiva.
+         *     - `CARRUSEL`: de 3 a 5 fotos (1080×1350).
+         *     - `HISTORIA`: de 1 a 3 fotos (1080×1920).
          *     - `condiciones` es obligatorio si `tipo` es `OFERTA` o `EVENTO`, con al menos un campo.
          *       La IA no puede inventar precios ni fechas: solo usa los que escribe el dueño.
+         *     - Las fotos tienen que ser del local, y la referencia del catálogo del equipo o del
+         *       local; si no, 400.
          *
-         *     Pendiente de programar (SOCIETY-78).
+         *     Programada en SOCIETY-78. La campaña de origen (`campanaId`) se añadirá con las
+         *     campañas.
          */
         post: operations["crearPieza"];
         delete?: never;
@@ -662,7 +666,7 @@ export interface paths {
         /**
          * Editar el pie y aprobar la pieza
          * @description S09P: guarda el pie, los hashtags y el texto alternativo, y con `estado: APROBADA`
-         *     deja la pieza lista para publicar. Solo si la pieza está `GENERADA`, `APROBADA` o
+         *     deja la pieza lista para publicar. Solo si la pieza está `LISTA`, `APROBADA` o
          *     `ERROR_PUBLICACION`; si no, 409 `CONFLICTO`.
          *
          *     Si el pie trae precios o fechas que no están en las `condiciones`, se guarda igual y
@@ -684,14 +688,16 @@ export interface paths {
         put?: never;
         /**
          * Generar las imágenes y los textos de la pieza
-         * @description S08 y «Reintentar» en S09. Comprueba el límite de 40 imágenes al día por local
-         *     (D-32), pone la pieza en `GENERANDO` y encola el trabajo `PLAN_PIEZA`. Responde
-         *     enseguida con 202; el progreso se sigue con `GET /piezas/{id}`.
+         * @description S08, «Generar contenido», segundo paso. En una transacción que bloquea el local:
+         *     comprueba el límite de 40 imágenes por local en las últimas 24 horas (D-32), crea
+         *     una diapositiva por foto, pone la pieza en `GENERANDO` y encola el trabajo
+         *     `PLAN_PIEZA`. Responde enseguida con 202; el progreso se sigue con
+         *     `GET /piezas/{id}`.
          *
-         *     Solo si la pieza está `BORRADOR` o `ERROR_GENERACION`; si ya se está generando,
-         *     devuelve 202 igualmente sin encolar otro trabajo.
+         *     - Si la pieza ya está `GENERANDO`, no encola otra vez: responde 202 igual.
+         *     - Si ya pasó de ahí, 409 `CONFLICTO`.
          *
-         *     Pendiente de programar (SOCIETY-78).
+         *     Programada en SOCIETY-78.
          */
         post: operations["generarPieza"];
         delete?: never;
@@ -715,7 +721,7 @@ export interface paths {
          *     límite de 40 imágenes al día (D-32). Suma un cambio, pone la diapositiva en
          *     `GENERANDO` y encola un trabajo `IMAGEN_DIAPOSITIVA` con el comentario.
          *
-         *     Solo si la pieza está `GENERADA`; si no, 409 `CONFLICTO`.
+         *     Solo si la pieza está `LISTA`; si no, 409 `CONFLICTO`.
          *
          *     Pendiente de programar.
          */
@@ -740,7 +746,7 @@ export interface paths {
          * @description S09P, «Publicar en Instagram». Exige la pieza `APROBADA` (o `ERROR_PUBLICACION`, para
          *     reintentar) y la cuenta de Instagram `CONECTADA`. En una transacción pone la pieza en
          *     `PUBLICANDO` y encola el trabajo `PUBLICAR_INSTAGRAM` (SOCIETY-106). El resultado se
-         *     sigue con `GET /piezas/{id}`: `PUBLICADA_API` con `igPermalink`, o
+         *     sigue con `GET /piezas/{id}`: `PUBLICADA` con `igPermalink`, o
          *     `ERROR_PUBLICACION` con `publicacionError`.
          *
          *     Pendiente de programar (SOCIETY-93).
@@ -764,7 +770,7 @@ export interface paths {
         /**
          * Marcar la pieza como publicada a mano
          * @description S09P, respaldo «Prefiero publicarlo yo» y después «Ya lo he publicado». Pone la pieza
-         *     en `PUBLICADA_MANUAL` y guarda `publicadaEn`. Solo si está `GENERADA`, `APROBADA` o
+         *     en `PUBLICADA` con `origenPublicacion: MANUAL` y guarda `publicadaEn`. Solo si está `LISTA`, `APROBADA` o
          *     `ERROR_PUBLICACION`; si no, 409 `CONFLICTO`.
          *
          *     Pendiente de programar.
@@ -1229,8 +1235,6 @@ export interface components {
              * @enum {string}
              */
             origen: "MANUAL";
-            /** Format: uuid */
-            restauranteId: string;
             /** @enum {string} */
             objetivo: "ATRAER" | "PROMOCIONAR_PRODUCTO" | "FIDELIZAR" | "EVENTO" | "NOTORIEDAD" | "PARTICIPACION";
             producto: string;
@@ -1340,8 +1344,6 @@ export interface components {
         };
         /** @description Datos de la foto, medidos en el dispositivo antes de subirla. */
         RecursoPeticion: {
-            /** Format: uuid */
-            restauranteId: string;
             storagePath: string;
             mime: components["schemas"]["Mime"];
             ancho: number;
@@ -1356,7 +1358,7 @@ export interface components {
              * @description Casilla «Tengo derechos y permiso de las personas que salen». Tiene que ser `true`.
              * @enum {boolean}
              */
-            derechosConfirmados: true;
+            derechosAceptados: true;
         };
         Recurso: {
             /** Format: uuid */
@@ -1391,7 +1393,7 @@ export interface components {
         };
         /**
          * @description Lo que la IA puede decir de precios, fechas y límites: solo lo que escribe el dueño.
-         *     Al menos un campo. Obligatorio si `tipo` es `OFERTA` o `EVENTO`.
+         *     Obligatorio si `tipo` es `OFERTA` o `EVENTO`, con al menos un campo.
          */
         Condiciones: {
             /** @example 2x1 en cañas */
@@ -1401,37 +1403,43 @@ export interface components {
             /** @example Hasta agotar existencias */
             limites?: string;
         };
-        PiezaPeticion: {
-            /** Format: uuid */
-            restauranteId: string;
-            /**
-             * Format: uuid
-             * @description Solo si viene de S11.
-             */
-            campanaId?: string;
+        /** @description Un campo desconocido da 400. */
+        PiezaNuevaPeticion: {
             formato: components["schemas"]["Formato"];
             idea: string;
             tipo: components["schemas"]["TipoPieza"];
             condiciones?: components["schemas"]["Condiciones"];
             /**
              * Format: uuid
-             * @description Exactamente una referencia, del catálogo o subida.
+             * @description La referencia estética elegida en S07 (exactamente una), del catálogo o subida.
              */
             referenciaId: string;
-            /** @description Fotos del local, en orden. Carrusel de 2 a 5; historia de 1 a 3. */
+            /**
+             * @description Fotos del local en el orden de las diapositivas, sin repetir.
+             *     De 3 a 5 si es `CARRUSEL` y de 1 a 3 si es `HISTORIA`.
+             */
             recursoIds: string[];
-            /** @description Carrusel de 3 a 5; historia de 1 a 3. */
-            numDiapositivas: number;
-            /** @enum {boolean} */
-            derechosConfirmados: true;
+            /**
+             * @description Casilla de S08 «Tengo derechos sobre estas fotos…».
+             * @enum {boolean}
+             */
+            derechosAceptados: true;
+        };
+        /** @description Respuesta de `POST /piezas` y `POST /piezas/{id}/generar`. */
+        PiezaCreada: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            estado: "BORRADOR" | "GENERANDO";
         };
         /**
-         * @description `BORRADOR` → `GENERANDO` → `GENERADA` (o `ERROR_GENERACION`) → `APROBADA` →
-         *     `PUBLICANDO` → `PUBLICADA_API` (o `ERROR_PUBLICACION`). `PUBLICADA_MANUAL` si el dueño
-         *     la publica él mismo.
+         * @description `BORRADOR` → `GENERANDO` → `LISTA` (o `ERROR`) → `APROBADA` → `PUBLICANDO` →
+         *     `PUBLICADA` (o `ERROR_PUBLICACION`). `origenPublicacion` dice si se publicó desde la
+         *     API o a mano. Hoy la tabla `pieza` usa `BORRADOR`, `GENERANDO`, `LISTA`, `ERROR` y
+         *     `PUBLICADA`; `APROBADA`, `PUBLICANDO` y `ERROR_PUBLICACION` llegan con S09P.
          * @enum {string}
          */
-        EstadoPieza: "BORRADOR" | "GENERANDO" | "GENERADA" | "ERROR_GENERACION" | "APROBADA" | "PUBLICANDO" | "PUBLICADA_API" | "PUBLICADA_MANUAL" | "ERROR_PUBLICACION";
+        EstadoPieza: "BORRADOR" | "GENERANDO" | "LISTA" | "ERROR" | "APROBADA" | "PUBLICANDO" | "PUBLICADA" | "ERROR_PUBLICACION";
         Diapositiva: {
             posicion: number;
             /** @enum {string} */
@@ -1500,7 +1508,7 @@ export interface components {
             publicadaEn?: string;
             /**
              * Format: uri
-             * @description Enlace a la publicación en Instagram. Solo en `PUBLICADA_API`.
+             * @description Enlace a la publicación en Instagram. Solo si se publicó desde la API.
              */
             igPermalink?: string;
             /** @description Motivo legible. Solo en `ERROR_PUBLICACION`. */
@@ -1704,8 +1712,6 @@ export interface components {
     };
     parameters: {
         IdRuta: string;
-        /** @description El local del usuario (`restaurante.id` de `/restaurantes/mio`). Si no es suyo, 404. */
-        RestauranteIdConsulta: string;
         /** @description Página que se pide, empezando en 1. */
         Pagina: number;
         /** @description Elementos por página. */
@@ -2293,9 +2299,7 @@ export interface operations {
     };
     listarCampanas: {
         parameters: {
-            query: {
-                /** @description El local del usuario (`restaurante.id` de `/restaurantes/mio`). Si no es suyo, 404. */
-                restauranteId: components["parameters"]["RestauranteIdConsulta"];
+            query?: {
                 estado?: components["schemas"]["EstadoCampana"];
                 /** @description Página que se pide, empezando en 1. */
                 pagina?: components["parameters"]["Pagina"];
@@ -2464,9 +2468,7 @@ export interface operations {
     };
     listarRecursos: {
         parameters: {
-            query: {
-                /** @description El local del usuario (`restaurante.id` de `/restaurantes/mio`). Si no es suyo, 404. */
-                restauranteId: components["parameters"]["RestauranteIdConsulta"];
+            query?: {
                 /** @description `REAL` para las fotos del local; `GENERADO` para las imágenes de la IA. */
                 naturaleza?: "REAL" | "GENERADO";
                 /** @description Página que se pide, empezando en 1. */
@@ -2534,9 +2536,7 @@ export interface operations {
     };
     listarPiezas: {
         parameters: {
-            query: {
-                /** @description El local del usuario (`restaurante.id` de `/restaurantes/mio`). Si no es suyo, 404. */
-                restauranteId: components["parameters"]["RestauranteIdConsulta"];
+            query?: {
                 /** @description Busca en la idea de la pieza, sin distinguir mayúsculas. */
                 q?: string;
                 /** @description Estados separados por comas. */
@@ -2583,7 +2583,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PiezaPeticion"];
+                "application/json": components["schemas"]["PiezaNuevaPeticion"];
             };
         };
         responses: {
@@ -2593,15 +2593,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Pieza"];
+                    "application/json": components["schemas"]["PiezaCreada"];
                 };
             };
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
-            /**
-             * @description `NO_ENCONTRADO`: el local, la campaña, la referencia o alguna foto no existen o no
-             *     son del usuario.
-             */
+            /** @description `NO_ENCONTRADO`: el usuario todavía no tiene local. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2686,13 +2683,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PiezaEnCola"];
+                    "application/json": components["schemas"]["PiezaCreada"];
                 };
             };
             401: components["responses"]["Error401"];
             404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            /** @description `LIMITE_ALCANZADO`: el local ya ha generado 40 imágenes hoy (D-32). */
+            /** @description `CONFLICTO`: la pieza ya se generó. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `LIMITE_ALCANZADO`: con esta pieza el local pasaría de 40 imágenes en 24 horas (D-32). */
             429: {
                 headers: {
                     [name: string]: unknown;
