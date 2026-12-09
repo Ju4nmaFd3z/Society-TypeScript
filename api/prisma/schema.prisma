@@ -229,7 +229,9 @@ model trabajo_generacion {
   duracion_ms        Int?
   creado_en          DateTime @default(now()) @db.Timestamptz(6)
 
-  @@index([restaurante_id, creado_en])}
+  @@index([restaurante_id, creado_en])
+}
+
 // Las fotos de una pieza, en el orden de sus diapositivas
 model pieza_recurso {
   pieza_id   String  @db.Uuid
