@@ -39,6 +39,14 @@ src/
 | `POST /auth/refresco` | pública | con `{refreshToken}` devuelve dos tokens nuevos. El usado deja de valer. 401 `SESION_CADUCADA` si no vale |
 | `POST /piezas` | con token | crea la pieza en `BORRADOR` para el local del usuario, con sus fotos en orden (una por diapositiva: carrusel de 3 a 5, historia de 1 a 3). Devuelve `{id, estado}`. 400 `VALIDACION` si el cuerpo no es válido o si las fotos o la referencia no son del local; 404 si el usuario no tiene local |
 | `POST /piezas/{id}/generar` | con token | comprueba el límite de 40 imágenes en 24 horas (D-32), crea una diapositiva por foto, pone la pieza en `GENERANDO` y encola `PLAN_PIEZA`. Responde 202 `{id, estado}`; si ya estaba generando, 202 sin encolar otra vez. 409 `CONFLICTO` si ya se generó, 429 `LIMITE_ALCANZADO` si pasa del límite |
+| `POST /recursos/subida` | con token | con `{destino: RECURSO o REFERENCIA, mime}` devuelve `{urlSubida, storagePath, caducaEn}`: una URL firmada de Supabase Storage (vale 2 h) para que el cliente suba la imagen con `PUT` sin pasar por Vercel. El archivo va a la carpeta del usuario (`{userId}/{uuid}.jpg`) del bucket `recursos` o `referencias` |
+| `POST /recursos` | con token | guarda los datos de una foto ya subida (medidas, peso, `sha256`, procedencia). 400 si la ruta no es de la carpeta del usuario o el archivo no está subido; 404 si no tiene local. Si el local ya tiene una foto con ese `sha256`, borra la copia y responde 200 con la que había; si no, 201 |
+| `GET /recursos?naturaleza=&pagina=&tamano=` | con token | fotos del local, de la más reciente a la más antigua, paginadas con Prisma (`skip` y `take`): `{datos, total, pagina, tamano}`. Cada foto con una URL de lectura firmada de 1 h |
+| `GET /referencias-esteticas` | con token | primero las referencias del usuario y después el catálogo del equipo (filas sin local, del seed), con URL firmadas de 1 h |
+| `POST /referencias-esteticas` | con token | con `{storagePath, titulo}` guarda una referencia que ha subido el usuario. 400 si la imagen no es suya o no está subida, 404 si no tiene local, 409 `DUPLICADO` si ya estaba guardada |
+| `GET /restaurantes/{id}/oportunidades?estado=` | con token | oportunidades de campaña del local (las crea el paso 5 del análisis), de la más reciente a la más antigua. Por defecto las `NUEVA` y `GUARDADA`; `?estado=` acepta varios separados por comas. 404 si el local no es del usuario |
+| `GET /oportunidades/{id}` | con token | una oportunidad, solo si es de un local del usuario (si no, 404) |
+| `PATCH /oportunidades/{id}` | con token | con `{estado: GUARDADA o DESCARTADA}` la guarda o la descarta. 409 `CONFLICTO` si ya es `CONVERTIDA` (tiene campaña) |
 
 Las rutas que faltan por programar ya están diseñadas en el [contrato](../contrato/openapi.yaml), con `x-estado: pendiente`.
 
@@ -107,6 +115,8 @@ Prisma 7 sobre el Postgres de Supabase. Se usan dos conexiones:
 | `prisma/migrations/` | el SQL de cada cambio. Se sube a git y no se edita a mano una vez aplicado |
 | `src/generated/prisma/` | cliente generado por `prisma generate`. No se sube a git |
 
+**Storage:** las fotos van a tres buckets privados (`recursos`, `referencias` y `generadas`). Se crean una vez ejecutando [prisma/sql/crear-buckets.sql](prisma/sql/crear-buckets.sql) en Supabase → SQL Editor. La API usa la clave secreta, que puede crear URL firmadas de subida y de lectura; los clientes nunca leen un bucket directamente.
+
 Todas las tablas llevan RLS activado y sin políticas: así no se pueden leer con la clave pública de Supabase. Prisma entra con el usuario `postgres`, que se salta RLS.
 
 | Comando | Para qué |
@@ -114,7 +124,7 @@ Todas las tablas llevan RLS activado y sin políticas: así no se pueden leer co
 | `npm run db:migrar` | aplica en Supabase las migraciones pendientes |
 | `npm run db:comprobar` | comprueba que la API lee la tabla `restaurante` |
 | `npx prisma migrate dev --name <nombre>` | tras cambiar el schema, crea una migración nueva y la aplica |
-| `npx prisma db seed` | carga los datos de prueba |
+| `npx prisma db seed` | carga los datos de prueba: el catálogo de referencias estéticas. Sube a Storage las imágenes de [prisma/catalogo/](prisma/catalogo/) que aparecen en `referencias.json` y guarda sus filas. Se puede repetir |
 | `npx prisma studio` | ver y editar los datos en el navegador |
 
 ## Despliegue en Vercel

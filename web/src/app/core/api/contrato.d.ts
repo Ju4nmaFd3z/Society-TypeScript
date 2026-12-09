@@ -409,8 +409,9 @@ export interface paths {
          * @description S05. Las propuestas de campaña que genera el paso 5 del análisis, con sus señales y
          *     su confianza (D-11: ninguna cifra sin fuente). Por defecto devuelve las `NUEVA` y
          *     `GUARDADA`, de la más reciente a la más antigua. No se pagina: son pocas.
+         *     Con un estado que no existe, 400 `VALIDACION`.
          *
-         *     Pendiente de programar (SOCIETY-77).
+         *     Programada en SOCIETY-77.
          */
         get: operations["listarOportunidades"];
         put?: never;
@@ -432,7 +433,7 @@ export interface paths {
          * Ver una oportunidad
          * @description S11, «Campaña propuesta». Solo si la oportunidad es de un local del usuario.
          *
-         *     Pendiente de programar (SOCIETY-77).
+         *     Programada en SOCIETY-77.
          */
         get: operations["obtenerOportunidad"];
         put?: never;
@@ -445,7 +446,7 @@ export interface paths {
          * @description S11, botones «Guardar» y «Descartar». Una oportunidad `CONVERTIDA` (ya tiene
          *     campaña) no cambia: 409 `CONFLICTO`. Devuelve la oportunidad como ha quedado.
          *
-         *     Pendiente de programar (SOCIETY-77).
+         *     Programada en SOCIETY-77.
          */
         patch: operations["cambiarOportunidad"];
         trace?: never;
@@ -519,9 +520,11 @@ export interface paths {
          * Catálogo de referencias estéticas
          * @description S05 («Estilos que funcionan») y S07 («Elige las mejores»). Junta el catálogo del
          *     equipo (`origen: EQUIPO`, sale del seed) y las referencias que ha subido el usuario
-         *     (`origen: USUARIO`). Cada `imagenUrl` es una URL firmada que caduca en 1 h.
+         *     (`origen: USUARIO`). Primero van las del usuario, de la más reciente a la más
+         *     antigua, y después el catálogo. Sin local todavía, solo el catálogo. Cada
+         *     `imagenUrl` es una URL firmada que caduca en 1 h.
          *
-         *     Pendiente de programar (SOCIETY-77).
+         *     Programada en SOCIETY-77.
          */
         get: operations["listarReferencias"];
         put?: never;
@@ -529,10 +532,10 @@ export interface paths {
          * Guardar una referencia subida por el usuario
          * @description S07, después de subir la imagen con la URL de `POST /recursos/subida`
          *     (`destino: REFERENCIA`). La API comprueba que `storagePath` está en la carpeta del
-         *     usuario (`referencias/{userId}/`) y que el archivo existe. Solo sirve de inspiración:
-         *     nunca se publica.
+         *     usuario (`{userId}/`) del bucket `referencias` y que el archivo existe; si no, 400.
+         *     Solo sirve de inspiración: nunca se publica.
          *
-         *     Pendiente de programar (SOCIETY-77).
+         *     Programada en SOCIETY-77.
          */
         post: operations["crearReferencia"];
         delete?: never;
@@ -553,11 +556,16 @@ export interface paths {
         /**
          * Pedir una URL firmada para subir una imagen
          * @description S07 (referencias) y S08 (fotos del local). Devuelve una URL de subida firmada de
-         *     Supabase Storage que vale 10 min. El cliente hace `PUT` del archivo directamente a
-         *     esa URL: la imagen no pasa por Vercel, que limita el cuerpo a 4,5 MB. Después
-         *     guarda los datos con `POST /recursos` o `POST /referencias-esteticas`.
+         *     Supabase Storage, que vale 2 h (Supabase no deja cambiarlo). El cliente hace `PUT`
+         *     del archivo directamente a esa URL: la imagen no pasa por Vercel, que limita el
+         *     cuerpo a 4,5 MB. Después guarda los datos con `POST /recursos` o
+         *     `POST /referencias-esteticas`.
          *
-         *     Pendiente de programar (SOCIETY-77).
+         *     El archivo va al bucket `recursos` o `referencias`, en la carpeta del usuario:
+         *     `{userId}/{uuid}.jpg` (o `.png`). Los buckets son privados y admiten como mucho
+         *     10 MB por imagen.
+         *
+         *     Programada en SOCIETY-77.
          */
         post: operations["pedirUrlSubida"];
         delete?: never;
@@ -576,21 +584,21 @@ export interface paths {
         /**
          * Fotos del local
          * @description S08, «Ya subidas»: para reutilizar fotos en otra pieza. Cada `url` es una URL
-         *     firmada que caduca en 1 h. Paginado en el backend (SOCIETY-105), de la más reciente
-         *     a la más antigua.
+         *     firmada que caduca en 1 h. Paginado en el backend con Prisma (`skip` y `take`), de
+         *     la más reciente a la más antigua.
          *
-         *     Pendiente de programar (SOCIETY-77).
+         *     Programada en SOCIETY-77.
          */
         get: operations["listarRecursos"];
         put?: never;
         /**
          * Guardar los datos de una foto ya subida
          * @description S08, después del `PUT` a la URL firmada. La API comprueba que `storagePath` está en
-         *     la carpeta del usuario (`recursos/{userId}/`) y que el archivo existe. Si ya hay un
-         *     recurso del local con el mismo `sha256`, no crea otro: responde 200 con el que ya
-         *     existía.
+         *     la carpeta del usuario (`{userId}/`) del bucket `recursos` y que el archivo existe;
+         *     si no, 400. Si ya hay un recurso del local con el mismo `sha256`, no crea otro:
+         *     borra la copia recién subida y responde 200 con el que ya existía.
          *
-         *     Pendiente de programar (SOCIETY-77).
+         *     Programada en SOCIETY-77.
          */
         post: operations["crearRecurso"];
         delete?: never;
@@ -1307,7 +1315,7 @@ export interface components {
         ReferenciaPeticion: {
             /**
              * @description El `storagePath` que devolvió `POST /recursos/subida`.
-             * @example referencias/1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed/7c9e6679-7425-40de-944b-e07fc1f90ae7.jpg
+             * @example 1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed/7c9e6679-7425-40de-944b-e07fc1f90ae7.jpg
              */
             storagePath: string;
             titulo: string;
@@ -1332,18 +1340,20 @@ export interface components {
              */
             urlSubida: string;
             /**
-             * @description Dónde queda el archivo. Se envía después a `POST /recursos` o `POST /referencias-esteticas`.
-             * @example recursos/1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed/0f8fad5b-d9cb-469f-a165-70867728950e.jpg
+             * @description Dónde queda el archivo dentro del bucket: `{userId}/{uuid}.jpg` o `.png`. Se envía
+             *     después a `POST /recursos` o `POST /referencias-esteticas`.
+             * @example 1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed/0f8fad5b-d9cb-469f-a165-70867728950e.jpg
              */
             storagePath: string;
             /**
              * Format: date-time
-             * @description La URL vale 10 min.
+             * @description La URL vale 2 h.
              */
             caducaEn: string;
         };
         /** @description Datos de la foto, medidos en el dispositivo antes de subirla. */
         RecursoPeticion: {
+            /** @description El `storagePath` que devolvió `POST /recursos/subida`. */
             storagePath: string;
             mime: components["schemas"]["Mime"];
             ancho: number;
@@ -2436,6 +2446,24 @@ export interface operations {
             };
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
+            /** @description `NO_ENCONTRADO`: el usuario todavía no tiene local. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `DUPLICADO`: esa imagen ya está guardada como referencia. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             503: components["responses"]["Error503"];
         };
     };

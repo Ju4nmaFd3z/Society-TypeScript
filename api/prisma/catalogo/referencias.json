@@ -1,0 +1,7 @@
+[
+  { "archivo": "bodegon-luz-natural.png", "titulo": "Bodegón con luz natural", "etiquetas": ["luz natural", "madera"] },
+  { "archivo": "plato-cenital.png", "titulo": "Plato visto desde arriba", "etiquetas": ["cenital", "mesa"] },
+  { "archivo": "ambiente-del-local.png", "titulo": "Ambiente del local", "etiquetas": ["sala", "gente"] },
+  { "archivo": "fondo-de-color.png", "titulo": "Producto sobre fondo de color", "etiquetas": ["color", "minimalista"] },
+  { "archivo": "mesa-compartida.png", "titulo": "Mesa compartida", "etiquetas": ["varios platos", "manos"] }
+]
