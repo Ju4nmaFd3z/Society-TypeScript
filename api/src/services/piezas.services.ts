@@ -1,6 +1,7 @@
 import { prisma } from '../db/prisma.js';
 import { ErrorApi } from '../utils/error-api.js';
 import type { PiezaNueva } from '../validaciones/piezas.validaciones.js';
+import { idDeMiLocal } from './restaurantes.services.js';
 
 // D-32: imágenes generadas por local en las últimas 24 horas
 const IMAGENES_AL_DIA = 40;
@@ -11,21 +12,9 @@ export interface PiezaCreada {
     estado: string;
 }
 
-// Un local por cuenta (D-13)
-async function buscarLocal(userId: string): Promise<string> {
-    const local = await prisma.restaurante.findUnique({
-        where: { owner_id: userId },
-        select: { id: true },
-    });
-    if (!local) {
-        throw new ErrorApi(404, 'NO_ENCONTRADO', 'Primero da de alta tu local');
-    }
-    return local.id;
-}
-
 // POST /piezas
 export async function crearPieza(userId: string, datos: PiezaNueva): Promise<PiezaCreada> {
-    const restauranteId = await buscarLocal(userId);
+    const restauranteId = await idDeMiLocal(userId);
 
     const fotosDelLocal = await prisma.recurso.count({
         where: { id: { in: datos.recursoIds }, restaurante_id: restauranteId },
@@ -65,7 +54,7 @@ export async function crearPieza(userId: string, datos: PiezaNueva): Promise<Pie
 
 // POST /piezas/{id}/generar
 export async function generarPieza(userId: string, piezaId: string): Promise<PiezaCreada> {
-    const restauranteId = await buscarLocal(userId);
+    const restauranteId = await idDeMiLocal(userId);
 
     return prisma.$transaction(async (tx) => {
         // Bloquea el local hasta el final: dos peticiones a la vez no pueden

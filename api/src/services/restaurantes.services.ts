@@ -19,6 +19,18 @@ interface CanalNuevo {
     fuente: string;
 }
 
+// Id del local del usuario: cada cuenta tiene uno (D-13). Sin local, 404
+export async function idDeMiLocal(userId: string): Promise<string> {
+    const local = await prisma.restaurante.findUnique({
+        where: { owner_id: userId },
+        select: { id: true },
+    });
+    if (!local) {
+        throw new ErrorApi(404, 'NO_ENCONTRADO', 'Primero da de alta tu local');
+    }
+    return local.id;
+}
+
 // Punto del alta en el que está el usuario. Siempre se filtra por su id:
 // nunca se puede ver el local de otro.
 export async function obtenerMiRestaurante(userId: string) {
@@ -154,7 +166,7 @@ async function crearAMano(userId: string, datos: AltaManual) {
 }
 
 // P2002 es el código de Prisma para «ya existe un registro con ese valor único»
-function esDuplicado(e: unknown): boolean {
+export function esDuplicado(e: unknown): boolean {
     return typeof e === 'object' && e !== null && 'code' in e && e.code === 'P2002';
 }
 
