@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js"
 
-// Cliente de Supabase. Solo lo utilizamos para el Auth de Supabase:
-// crear usuarios, iniciar sesión, cerrar sesión, etc. No lo usamos para la base de datos.
+// Cliente de Supabase. Lo utilizamos para el Auth (crear usuarios, iniciar sesión...)
+// y para Storage (URL firmadas de las fotos). No lo usamos para la base de datos.
 function crearCliente() {
   return createClient(
     process.env.SUPABASE_URL!, 
