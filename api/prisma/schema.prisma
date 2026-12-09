@@ -161,6 +161,9 @@ model oportunidad {
   estado           String      @default("NUEVA") // NUEVA · GUARDADA · DESCARTADA · CONVERTIDA
   creado_en        DateTime    @default(now()) @db.Timestamptz(6)
   actualizado_en   DateTime    @updatedAt @db.Timestamptz(6)
+  
+  @@index([restaurante_id, estado])
+}
 // Una foto real del local, subida a Supabase Storage (S08).
 // Versión mínima para enlazar las piezas: SOCIETY-77 añade la subida firmada y el resto de datos.
 model recurso {
@@ -226,7 +229,7 @@ model trabajo_generacion {
   duracion_ms        Int?
   creado_en          DateTime @default(now()) @db.Timestamptz(6)
 
-  @@index([restaurante_id, creado_en])
+  @@index([restaurante_id, creado_en])}
 // Las fotos de una pieza, en el orden de sus diapositivas
 model pieza_recurso {
   pieza_id   String  @db.Uuid
