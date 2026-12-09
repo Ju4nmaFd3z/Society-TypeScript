@@ -37,6 +37,10 @@ src/
 | `PATCH /restaurantes/{id}/ficha` | con token | con `{version, ...campos}` cambia `nombre`, `descripcionCorta`, `tonos` o `fraseEjemplo`: pasan a origen `USUARIO` y la versión sube en 1. Con `{version, confirmada: true}` exige nombre y un tono y deja el alta en `COMPLETADA`. 409 `CONFLICTO` si la versión no es la guardada o si el análisis no ha terminado. Bloquea la fila del local durante el cambio, así dos cambios a la vez no se pisan |
 | `GET /restaurantes/{id}/resumen-google` | con token | valoración y número de reseñas pedidos en vivo a Google (no se guardan). `{disponible: false}` si el local se dio de alta a mano. 429 o 503 si Google falla |
 | `POST /auth/refresco` | pública | con `{refreshToken}` devuelve dos tokens nuevos. El usado deja de valer. 401 `SESION_CADUCADA` si no vale |
+| `POST /piezas` | con token | crea la pieza en `BORRADOR` para el local del usuario, con sus fotos en orden (una por diapositiva: carrusel de 3 a 5, historia de 1 a 3). Devuelve `{id, estado}`. 400 `VALIDACION` si el cuerpo no es válido o si las fotos o la referencia no son del local; 404 si el usuario no tiene local |
+| `POST /piezas/{id}/generar` | con token | comprueba el límite de 40 imágenes en 24 horas (D-32), crea una diapositiva por foto, pone la pieza en `GENERANDO` y encola `PLAN_PIEZA`. Responde 202 `{id, estado}`; si ya estaba generando, 202 sin encolar otra vez. 409 `CONFLICTO` si ya se generó, 429 `LIMITE_ALCANZADO` si pasa del límite |
+
+Las rutas que faltan por programar ya están diseñadas en el [contrato](../contrato/openapi.yaml), con `x-estado: pendiente`.
 
 Las rutas privadas llevan `requiereAuth` delante del controlador. Exige la cabecera `Authorization: Bearer <accessToken>`, la valida con Supabase y deja el id del usuario en `req.userId`. Sin token o con uno no válido responde 401 `SESION_CADUCADA`. El detalle de cada ruta está en el [contrato](../contrato/openapi.yaml).
 

@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import { renovar, crearCuenta, acceder } from '../controllers/auth.controllers.js';
+import { renovar, crearCuenta, acceder } from '../controllers/auth.controller.js';
 
-// /auth routes. They are public: this is where you get the token.
+// Rutas de /auth. Son públicas: aquí es donde se consigue el token.
 const router = Router();
 
 router.post('/auth/registro', crearCuenta);
-router.post('/auth/acceso', acceder)
-router.post('/auth/refresco', renovar)
+router.post('/auth/acceso', acceder);
+router.post('/auth/refresco', renovar);
 
 export default router;

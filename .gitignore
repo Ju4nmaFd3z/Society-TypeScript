@@ -21,3 +21,6 @@ coverage/
 # editores
 .vscode/
 .idea/
+
+# notas personales (temarios, diagramas, excalidraw)
+notas/
