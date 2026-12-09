@@ -10,7 +10,8 @@ export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
-    seed: 'tsx prisma/seed.ts',
+    // El seed corre en otro proceso: necesita leer el .env por su cuenta
+    seed: 'tsx --env-file-if-exists=.env prisma/seed.ts',
   },
   datasource: {
     url: process.env.DIRECT_URL ?? '',
