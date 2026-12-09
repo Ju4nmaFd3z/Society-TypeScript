@@ -170,10 +170,18 @@ model recurso {
   id             String          @id @default(uuid()) @db.Uuid
   restaurante_id String          @db.Uuid
   restaurante    restaurante     @relation(fields: [restaurante_id], references: [id], onDelete: Cascade)
-  ruta           String // dónde está el archivo en Storage
+  ruta           String          @unique // dónde está el archivo, dentro del bucket recursos
+  mime           String // image/jpeg · image/png
+  ancho          Int
+  alto           Int
+  bytes          Int
+  sha256         String? // huella del archivo: evita guardar dos veces la misma foto
+  procedencia    String? // GALERIA · CAMARA (solo en las fotos reales)
+  naturaleza     String          @default("REAL") // REAL (foto del local) · GENERADO (imagen de la IA)
   creado_en      DateTime        @default(now()) @db.Timestamptz(6)
   piezas         pieza_recurso[]
 
+  @@unique([restaurante_id, sha256])
   @@index([restaurante_id])
 }
 
@@ -183,7 +191,9 @@ model referencia_estetica {
   id             String       @id @default(uuid()) @db.Uuid
   restaurante_id String?      @db.Uuid // null: del catálogo del equipo, la ven todos
   restaurante    restaurante? @relation(fields: [restaurante_id], references: [id], onDelete: Cascade)
-  ruta           String
+  ruta           String       @unique // dónde está la imagen, dentro del bucket referencias
+  titulo         String
+  etiquetas      String[]     @default([])
   creado_en      DateTime     @default(now()) @db.Timestamptz(6)
   piezas         pieza[]
 }
