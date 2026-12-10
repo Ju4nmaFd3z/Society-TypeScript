@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import { PanelLayoutComponent } from './core/layout/panel-layout/panel-layout.component';
 import { altaCompletada, conSesion, sinSesion } from './core/sesion/guards';
 import { CrearContenidoStore } from './features/crear-contenido/crear-contenido.store';
@@ -58,7 +59,22 @@ export const routes: Routes = [
               ),
             data: { titulo: 'Crear · Estética' },
           },
-          { path: 'fotos', loadComponent: paginaVacia, data: { titulo: 'Crear · Fotos' } },
+          {
+            path: 'fotos',
+            canActivate: [
+              () => {
+                const { formato, tipo, referenciaId } = inject(CrearContenidoStore).borrador();
+                const router = inject(Router);
+
+                if (formato === null || tipo === null) return router.parseUrl('/crear/idea');
+                if (referenciaId === null) return router.parseUrl('/crear/estetica');
+                return true;
+              },
+            ],
+            loadComponent: () =>
+              import('./features/crear-contenido/fotos/fotos.component').then((m) => m.FotosComponent),
+            data: { titulo: 'Crear · Fotos' },
+          },
         ],
       },
       { path: 'contenido', canActivate: [altaCompletada], loadComponent: paginaVacia, data: { titulo: 'Contenido' } },

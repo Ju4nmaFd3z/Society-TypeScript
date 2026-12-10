@@ -22,6 +22,34 @@
     }
     @case ('conDatos') {
       <app-tarjeta-cristal>
+        <h2 class="font-display text-titulo-cifra-22 text-tinta">Sube una referencia</h2>
+        <p id="referencia-archivo-ayuda" class="mt-espacio-6 text-texto-secundario">
+          Elige una imagen JPEG o PNG de hasta 10 MB.
+        </p>
+        <input
+          #selectorReferencia
+          type="file"
+          accept="image/jpeg,image/png"
+          aria-label="Elegir una imagen de referencia"
+          aria-describedby="referencia-archivo-ayuda"
+          class="mt-espacio-8 block w-full"
+          [disabled]="subiendo"
+          (change)="elegirArchivo(selectorReferencia)"
+        />
+        @if (subiendo) {
+          <p role="status" class="mt-espacio-8 text-texto-secundario">Subiendo referencia…</p>
+        }
+        @if (errorSubida) {
+          <p role="alert" class="mt-espacio-8 text-alerta">{{ errorSubida }}</p>
+          @if (subidaPendiente) {
+            <div class="mt-espacio-8">
+              <app-boton variante="secundario" (click)="subirReferencia()">Reintentar</app-boton>
+            </div>
+          }
+        }
+      </app-tarjeta-cristal>
+
+      <app-tarjeta-cristal>
         <h2 class="font-display text-titulo-cifra-22 text-tinta">Estética de tu local</h2>
 
         <h3 class="mt-espacio-10 font-bold text-tinta">Colores</h3>
@@ -54,7 +82,7 @@
         </ul>
       </app-tarjeta-cristal>
 
-      <fieldset>
+      <fieldset [disabled]="subiendo">
         <legend class="mb-espacio-8 font-display text-titulo-cifra-22 text-tinta">
           Elige una referencia
         </legend>
