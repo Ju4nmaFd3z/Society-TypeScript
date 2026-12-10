@@ -50,7 +50,14 @@ export const routes: Routes = [
               import('./features/crear-contenido/idea/idea.component').then((m) => m.IdeaComponent),
             data: { titulo: 'Crear · Idea' },
           },
-          { path: 'estetica', loadComponent: paginaVacia, data: { titulo: 'Crear · Estética' } },
+          {
+            path: 'estetica',
+            loadComponent: () =>
+              import('./features/crear-contenido/estetica/estetica.component').then(
+                (m) => m.EsteticaComponent,
+              ),
+            data: { titulo: 'Crear · Estética' },
+          },
           { path: 'fotos', loadComponent: paginaVacia, data: { titulo: 'Crear · Fotos' } },
         ],
       },

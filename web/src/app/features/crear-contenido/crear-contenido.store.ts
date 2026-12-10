@@ -27,4 +27,8 @@ export class CrearContenidoStore {
   guardarIdea(datos: DatosIdea): void {
     this.estado.update((borrador) => ({ ...borrador, ...datos }));
   }
+
+  guardarReferencia(referenciaId: PiezaNueva['referenciaId']): void {
+    this.estado.update((borrador) => ({ ...borrador, referenciaId }));
+  }
 }
