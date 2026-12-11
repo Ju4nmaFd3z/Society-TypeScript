@@ -1,0 +1,132 @@
+<section class="mx-auto flex w-full max-w-5xl flex-col gap-espacio-16">
+  <header class="flex flex-wrap items-center justify-between gap-espacio-8">
+    <h1 class="font-display text-titulo-pantalla-24 text-tinta">Resumen</h1>
+    <a routerLink="/crear/idea" class="boton-primario inline-flex items-center">Crear contenido</a>
+  </header>
+
+  @switch (estado.tipo) {
+    @case ('cargando') {
+      <app-estado-cargando />
+    }
+    @case ('error') {
+      <app-estado-error (reintentar)="cargar()" />
+    }
+    @case ('conDatos') {
+      @if (estado.hayError) {
+        <app-estado-error
+          titulo="Faltan datos del resumen"
+          mensaje="Hay secciones que no hemos podido cargar."
+          (reintentar)="cargar()"
+        />
+      }
+
+      @if (estado.google; as google) {
+        <app-tarjeta-cristal class="block max-w-sm">
+          <h2 class="font-display text-titulo-cifra-22 text-tinta">Valoración</h2>
+          @if (google.disponible && google.valoracion !== undefined) {
+            <p class="mt-espacio-6 font-bold text-tinta">
+              <span aria-hidden="true">★</span> {{ google.valoracion }}/5
+              @if (google.numResenas !== undefined) {
+                · {{ google.numResenas }} {{ google.numResenas === 1 ? 'reseña' : 'reseñas' }}
+              }
+            </p>
+            <p class="mt-espacio-6 whitespace-nowrap font-[Arial] text-[#5e5e5e]">
+              @if (google.googleMapsUri) {
+                <a
+                  [href]="google.googleMapsUri"
+                  target="_blank"
+                  rel="noopener"
+                  translate="no"
+                  class="underline"
+                >Google Maps</a>
+              } @else {
+                <span translate="no">Google Maps</span>
+              }
+            </p>
+          } @else {
+            <p class="mt-espacio-6 text-texto-secundario">Valoración de Google Maps no disponible.</p>
+          }
+        </app-tarjeta-cristal>
+      }
+
+      @if (estado.oportunidades; as oportunidades) {
+        <section>
+          <h2 class="mb-espacio-8 font-display text-titulo-cifra-22 text-tinta">Oportunidades</h2>
+          <div class="grid gap-espacio-10 lg:grid-cols-2">
+            @for (oportunidad of oportunidades; track oportunidad.id) {
+              <app-tarjeta-cristal [altoCompleto]="true">
+                <div class="flex flex-wrap items-center gap-espacio-8">
+                  <span class="chip cristal-claro">{{ categorias[oportunidad.categoria] }}</span>
+                  <app-etiqueta-confianza [confianza]="confianza[oportunidad.confianza]" />
+                </div>
+                <h3 class="mt-espacio-8 font-bold text-tinta">{{ oportunidad.titulo }}</h3>
+                <p class="mt-espacio-6 text-texto-secundario">{{ oportunidad.motivo }}</p>
+                @if (oportunidad.piezasSugeridas.length > 0) {
+                  <ul class="mt-espacio-8 list-disc pl-5 text-cuerpo-secundario-12-5 text-texto-secundario">
+                    @for (pieza of oportunidad.piezasSugeridas; track $index) {
+                      <li>{{ pieza.formato === 'CARRUSEL' ? 'Carrusel' : 'Historia' }} · {{ pieza.idea }}</li>
+                    }
+                  </ul>
+                }
+              </app-tarjeta-cristal>
+            } @empty {
+              <app-tarjeta-cristal>
+                <a routerLink="/crear/idea" class="font-bold text-azul underline">Crea tu primera pieza</a>
+              </app-tarjeta-cristal>
+            }
+          </div>
+        </section>
+      }
+
+      @if (estado.piezas; as piezas) {
+        <section>
+          <h2 class="mb-espacio-8 font-display text-titulo-cifra-22 text-tinta">Últimas piezas</h2>
+          <ul class="grid gap-espacio-10 sm:grid-cols-2 lg:grid-cols-3">
+            @for (pieza of piezas; track pieza.id) {
+              <li class="cristal-claro rounded-tarjeta-y-campo p-espacio-10">
+                @if (pieza.miniaturaUrl) {
+                  <img
+                    [src]="pieza.miniaturaUrl"
+                    alt=""
+                    loading="lazy"
+                    class="mb-espacio-8 aspect-[4/5] w-full rounded-chip object-cover"
+                  />
+                }
+                <h3 class="font-bold text-tinta">{{ pieza.idea }}</h3>
+                <p class="mt-espacio-6 text-cuerpo-secundario-12-5 text-texto-secundario">
+                  {{ pieza.formato === 'CARRUSEL' ? 'Carrusel' : 'Historia' }} · {{ estadosPieza[pieza.estado] }}
+                  · <time [attr.datetime]="pieza.creadaEn">{{ pieza.creadaEn | date:'dd/MM/yyyy' }}</time>
+                </p>
+              </li>
+            } @empty {
+              <li class="text-texto-secundario">Todavía no hay piezas.</li>
+            }
+          </ul>
+        </section>
+      }
+
+      @if (estado.estilos; as estilos) {
+        <section>
+          <h2 class="mb-espacio-8 font-display text-titulo-cifra-22 text-tinta">Estilos que funcionan</h2>
+          <ul class="grid gap-espacio-10 sm:grid-cols-2 lg:grid-cols-3">
+            @for (estilo of estilos; track estilo.id) {
+              <li class="cristal-claro rounded-tarjeta-y-campo p-espacio-10">
+                @if (estilo.imagenUrl) {
+                  <img
+                    [src]="estilo.imagenUrl"
+                    alt=""
+                    loading="lazy"
+                    class="mb-espacio-8 aspect-[4/5] w-full rounded-chip object-cover"
+                  />
+                }
+                <p class="font-bold text-tinta">{{ estilo.titulo }}</p>
+              </li>
+            } @empty {
+              <li class="text-texto-secundario">Todavía no hay estilos disponibles.</li>
+            }
+          </ul>
+        </section>
+      }
+    }
+  }
+</section>

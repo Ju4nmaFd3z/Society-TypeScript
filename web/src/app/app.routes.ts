@@ -38,7 +38,12 @@ export const routes: Routes = [
       { path: 'perfil', loadComponent: paginaVacia, data: { titulo: 'Perfil' } },
 
       // Solo con el local dado de alta
-      { path: 'resumen', canActivate: [altaCompletada], loadComponent: paginaVacia, data: { titulo: 'Resumen' } },
+      {
+        path: 'resumen',
+        canActivate: [altaCompletada],
+        loadComponent: () => import('./features/resumen/resumen.component').then((m) => m.ResumenComponent),
+        data: { titulo: 'Resumen' },
+      },
       {
         path: 'crear',
         canActivate: [altaCompletada],
