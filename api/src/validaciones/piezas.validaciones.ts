@@ -1,5 +1,14 @@
 import { z } from 'zod';
 
+export const listadoPiezas = z.strictObject({
+    pagina: z.string().regex(/^\d+$/, 'La página debe ser un entero')
+        .transform(Number).pipe(z.number().int().min(1, 'La página empieza en 1')).default(1),
+    tamano: z.string().regex(/^\d+$/, 'El tamaño debe ser un entero')
+        .transform(Number).pipe(z.number().int().min(1).max(50, 'El tamaño máximo es 50')).default(20),
+});
+
+export type ListadoPiezas = z.infer<typeof listadoPiezas>;
+
 // Una foto por diapositiva (D-16)
 const FOTOS_POR_FORMATO = {
     CARRUSEL: { min: 3, max: 5 },

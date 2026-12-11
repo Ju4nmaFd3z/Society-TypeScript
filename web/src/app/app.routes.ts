@@ -1,6 +1,8 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import { PanelLayoutComponent } from './core/layout/panel-layout/panel-layout.component';
 import { altaCompletada, conSesion, sinSesion } from './core/sesion/guards';
+import { CrearContenidoStore } from './features/crear-contenido/crear-contenido.store';
 
 // Carga la página vacía solo cuando se entra en la ruta (lazy)
 const paginaVacia = () =>
@@ -36,10 +38,50 @@ export const routes: Routes = [
       { path: 'perfil', loadComponent: paginaVacia, data: { titulo: 'Perfil' } },
 
       // Solo con el local dado de alta
-      { path: 'resumen', canActivate: [altaCompletada], loadComponent: paginaVacia, data: { titulo: 'Resumen' } },
-      { path: 'crear/idea', canActivate: [altaCompletada], loadComponent: paginaVacia, data: { titulo: 'Crear · Idea' } },
-      { path: 'crear/estetica', canActivate: [altaCompletada], loadComponent: paginaVacia, data: { titulo: 'Crear · Estética' } },
-      { path: 'crear/fotos', canActivate: [altaCompletada], loadComponent: paginaVacia, data: { titulo: 'Crear · Fotos' } },
+      {
+        path: 'resumen',
+        canActivate: [altaCompletada],
+        loadComponent: () => import('./features/resumen/resumen.component').then((m) => m.ResumenComponent),
+        data: { titulo: 'Resumen' },
+      },
+      {
+        path: 'crear',
+        canActivate: [altaCompletada],
+        providers: [CrearContenidoStore],
+        children: [
+          { path: '', redirectTo: 'idea', pathMatch: 'full' },
+          {
+            path: 'idea',
+            loadComponent: () =>
+              import('./features/crear-contenido/idea/idea.component').then((m) => m.IdeaComponent),
+            data: { titulo: 'Crear · Idea' },
+          },
+          {
+            path: 'estetica',
+            loadComponent: () =>
+              import('./features/crear-contenido/estetica/estetica.component').then(
+                (m) => m.EsteticaComponent,
+              ),
+            data: { titulo: 'Crear · Estética' },
+          },
+          {
+            path: 'fotos',
+            canActivate: [
+              () => {
+                const { formato, tipo, referenciaId } = inject(CrearContenidoStore).borrador();
+                const router = inject(Router);
+
+                if (formato === null || tipo === null) return router.parseUrl('/crear/idea');
+                if (referenciaId === null) return router.parseUrl('/crear/estetica');
+                return true;
+              },
+            ],
+            loadComponent: () =>
+              import('./features/crear-contenido/fotos/fotos.component').then((m) => m.FotosComponent),
+            data: { titulo: 'Crear · Fotos' },
+          },
+        ],
+      },
       { path: 'contenido', canActivate: [altaCompletada], loadComponent: paginaVacia, data: { titulo: 'Contenido' } },
       { path: 'contenido/:id', canActivate: [altaCompletada], loadComponent: paginaVacia, data: { titulo: 'Pieza de contenido' } },
       { path: 'contenido/:id/publicar', canActivate: [altaCompletada], loadComponent: paginaVacia, data: { titulo: 'Publicar' } },

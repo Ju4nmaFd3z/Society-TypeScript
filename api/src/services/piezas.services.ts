@@ -1,6 +1,6 @@
 import { prisma } from '../db/prisma.js';
 import { ErrorApi } from '../utils/error-api.js';
-import type { PiezaNueva } from '../validaciones/piezas.validaciones.js';
+import type { ListadoPiezas, PiezaNueva } from '../validaciones/piezas.validaciones.js';
 import { idDeMiLocal } from './restaurantes.services.js';
 
 // D-32: imágenes generadas por local en las últimas 24 horas
@@ -10,6 +10,25 @@ const UN_DIA_MS = 24 * 60 * 60 * 1000;
 export interface PiezaCreada {
     id: string;
     estado: string;
+}
+
+// GET /piezas: las más recientes del local que pertenece a la sesión.
+export async function listarPiezas(userId: string, { pagina, tamano }: ListadoPiezas) {
+    const restaurante_id = await idDeMiLocal(userId);
+    const where = { restaurante_id };
+    const total = await prisma.pieza.count({ where });
+    const skip = (pagina - 1) * tamano;
+
+    const filas = skip < total ? await prisma.pieza.findMany({
+        where,
+        orderBy: [{ creado_en: 'desc' }, { id: 'desc' }],
+        skip,
+        take: tamano,
+        select: { id: true, formato: true, idea: true, estado: true, creado_en: true },
+    }) : [];
+
+    const datos = filas.map(({ creado_en, ...pieza }) => ({ ...pieza, creadaEn: creado_en.toISOString() }));
+    return { datos, total, pagina, tamano };
 }
 
 // POST /piezas

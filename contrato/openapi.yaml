@@ -1113,65 +1113,16 @@ paths:
           $ref: '#/components/responses/Error503'
     get:
       operationId: listarPiezas
-      summary: Listar las piezas del local
+      summary: Listar las piezas recientes del local
       description: |
-        Búsqueda, filtros, orden y paginación en el backend con Prisma (SOCIETY-105).
-        - S05, piezas recientes: `tamano=5`.
-        - [P1] S15, calendario: `desde` y `hasta` filtran por fecha prevista o de publicación.
-        Cada `miniaturaUrl` es una URL firmada que caduca en 1 h.
-
-        Pendiente de programar.
-      x-estado: pendiente
+        Lista paginada del local de la sesión, de la pieza más reciente a la más antigua.
+        S05 usa `tamano=5`. Los filtros de búsqueda y calendario quedan para SOCIETY-105.
+        La miniatura estará disponible cuando se guarden las imágenes generadas.
+      x-estado: hecha
       tags: [Piezas]
       security:
         - bearerAuth: []
       parameters:
-        - name: q
-          in: query
-          required: false
-          description: Busca en la idea de la pieza, sin distinguir mayúsculas.
-          schema:
-            type: string
-            maxLength: 100
-        - name: estado
-          in: query
-          required: false
-          description: Estados separados por comas.
-          schema:
-            type: string
-            example: LISTA,APROBADA
-        - name: formato
-          in: query
-          required: false
-          schema:
-            $ref: '#/components/schemas/Formato'
-        - name: campanaId
-          in: query
-          required: false
-          schema:
-            type: string
-            format: uuid
-        - name: desde
-          in: query
-          required: false
-          description: '[P1] Fecha inicial (incluida), para el calendario.'
-          schema:
-            type: string
-            format: date
-        - name: hasta
-          in: query
-          required: false
-          description: '[P1] Fecha final (incluida), para el calendario.'
-          schema:
-            type: string
-            format: date
-        - name: orden
-          in: query
-          required: false
-          schema:
-            type: string
-            enum: [creada_desc, creada_asc, fecha_asc]
-            default: creada_desc
         - $ref: '#/components/parameters/Pagina'
         - $ref: '#/components/parameters/Tamano'
       responses:

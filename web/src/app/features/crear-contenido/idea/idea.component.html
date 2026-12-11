@@ -1,0 +1,82 @@
+<section class="mx-auto flex w-full max-w-xl flex-col gap-espacio-16">
+  <header>
+    <p class="text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">
+      Idea · Estética · Local
+    </p>
+    <h1 class="mt-espacio-8 font-display text-titulo-pantalla-24 text-tinta">
+      Crear contenido
+    </h1>
+  </header>
+
+  <app-tarjeta-cristal densidad="denso">
+    <form
+      class="flex flex-col gap-espacio-14"
+      [formGroup]="formulario"
+      (ngSubmit)="continuar()"
+      novalidate
+    >
+      <fieldset>
+        <legend class="mb-espacio-6 font-bold text-tinta">Formato</legend>
+        <div class="flex flex-wrap gap-espacio-8">
+          @for (formato of formatos; track formato.valor) {
+            <label class="chip cristal-claro inline-flex items-center gap-espacio-6">
+              <input type="radio" formControlName="formato" [value]="formato.valor" />
+              {{ formato.etiqueta }}
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      <div>
+        <label for="crear-idea" class="mb-espacio-6 block font-bold text-tinta">Tu idea</label>
+        <textarea
+          id="crear-idea"
+          class="campo-texto min-h-24"
+          formControlName="idea"
+          aria-describedby="crear-idea-ayuda"
+          rows="4"
+        ></textarea>
+        <p id="crear-idea-ayuda" class="mt-espacio-6 text-cuerpo-pequeno-11-5 text-texto-secundario">
+          Entre 10 y 300 caracteres.
+        </p>
+      </div>
+
+      <fieldset>
+        <legend class="mb-espacio-6 font-bold text-tinta">Tipo de publicación</legend>
+        <div class="flex flex-wrap gap-espacio-8">
+          @for (tipo of tipos; track tipo.valor) {
+            <label class="chip cristal-claro inline-flex items-center gap-espacio-6">
+              <input type="radio" formControlName="tipo" [value]="tipo.valor" />
+              {{ tipo.etiqueta }}
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      @if (requiereCondiciones) {
+        <fieldset formGroupName="condiciones" class="flex flex-col gap-espacio-8">
+          <legend class="mb-espacio-6 font-bold text-tinta">Condiciones</legend>
+          <p class="text-cuerpo-pequeno-11-5 text-texto-secundario">
+            Rellena al menos un campo. Cada uno admite hasta 120 caracteres.
+          </p>
+          @for (condicion of camposCondiciones; track condicion.campo) {
+            <label class="flex flex-col gap-espacio-6 text-tinta">
+              {{ condicion.etiqueta }}
+              <input type="text" class="campo-texto" [formControlName]="condicion.campo" />
+            </label>
+          }
+        </fieldset>
+      }
+
+      @if (errores.length > 0) {
+        <ul role="alert" class="list-disc pl-5 text-cuerpo-pequeno-11-5 text-alerta">
+          @for (error of errores; track error) {
+            <li>{{ error }}</li>
+          }
+        </ul>
+      }
+
+      <app-boton tipo="submit" [anchoCompleto]="true">Siguiente: estética</app-boton>
+    </form>
+  </app-tarjeta-cristal>
+</section>

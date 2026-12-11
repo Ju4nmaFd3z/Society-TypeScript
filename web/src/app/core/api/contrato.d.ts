@@ -615,13 +615,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar las piezas del local
-         * @description Búsqueda, filtros, orden y paginación en el backend con Prisma (SOCIETY-105).
-         *     - S05, piezas recientes: `tamano=5`.
-         *     - [P1] S15, calendario: `desde` y `hasta` filtran por fecha prevista o de publicación.
-         *     Cada `miniaturaUrl` es una URL firmada que caduca en 1 h.
-         *
-         *     Pendiente de programar.
+         * Listar las piezas recientes del local
+         * @description Lista paginada del local de la sesión, de la pieza más reciente a la más antigua.
+         *     S05 usa `tamano=5`. Los filtros de búsqueda y calendario quedan para SOCIETY-105.
+         *     La miniatura estará disponible cuando se guarden las imágenes generadas.
          */
         get: operations["listarPiezas"];
         put?: never;
@@ -2565,17 +2562,6 @@ export interface operations {
     listarPiezas: {
         parameters: {
             query?: {
-                /** @description Busca en la idea de la pieza, sin distinguir mayúsculas. */
-                q?: string;
-                /** @description Estados separados por comas. */
-                estado?: string;
-                formato?: components["schemas"]["Formato"];
-                campanaId?: string;
-                /** @description [P1] Fecha inicial (incluida), para el calendario. */
-                desde?: string;
-                /** @description [P1] Fecha final (incluida), para el calendario. */
-                hasta?: string;
-                orden?: "creada_desc" | "creada_asc" | "fecha_asc";
                 /** @description Página que se pide, empezando en 1. */
                 pagina?: components["parameters"]["Pagina"];
                 /** @description Elementos por página. */

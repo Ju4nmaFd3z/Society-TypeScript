@@ -1,0 +1,126 @@
+<section class="mx-auto flex w-full max-w-3xl flex-col gap-espacio-16">
+  <header>
+    <a
+      routerLink="/crear/idea"
+      class="text-cuerpo-secundario-12-5 font-bold text-azul underline"
+    >← Volver a Idea</a>
+    <p class="mt-espacio-8 text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">
+      Idea · Estética · Local
+    </p>
+    <h1 class="mt-espacio-8 font-display text-titulo-pantalla-24 text-tinta">Estética</h1>
+  </header>
+
+  @switch (estado.tipo) {
+    @case ('cargando') {
+      <app-estado-cargando />
+    }
+    @case ('error') {
+      <app-estado-error
+        mensaje="No hemos podido cargar la ficha o las referencias."
+        (reintentar)="cargar()"
+      />
+    }
+    @case ('conDatos') {
+      <app-tarjeta-cristal>
+        <h2 class="font-display text-titulo-cifra-22 text-tinta">Sube una referencia</h2>
+        <p id="referencia-archivo-ayuda" class="mt-espacio-6 text-texto-secundario">
+          Elige una imagen JPEG o PNG de hasta 10 MB.
+        </p>
+        <input
+          #selectorReferencia
+          type="file"
+          accept="image/jpeg,image/png"
+          aria-label="Elegir una imagen de referencia"
+          aria-describedby="referencia-archivo-ayuda"
+          class="mt-espacio-8 block w-full"
+          [disabled]="subiendo"
+          (change)="elegirArchivo(selectorReferencia)"
+        />
+        @if (subiendo) {
+          <p role="status" class="mt-espacio-8 text-texto-secundario">Subiendo referencia…</p>
+        }
+        @if (errorSubida) {
+          <p role="alert" class="mt-espacio-8 text-alerta">{{ errorSubida }}</p>
+          @if (subidaPendiente) {
+            <div class="mt-espacio-8">
+              <app-boton variante="secundario" (click)="subirReferencia()">Reintentar</app-boton>
+            </div>
+          }
+        }
+      </app-tarjeta-cristal>
+
+      <app-tarjeta-cristal>
+        <h2 class="font-display text-titulo-cifra-22 text-tinta">Estética de tu local</h2>
+
+        <h3 class="mt-espacio-10 font-bold text-tinta">Colores</h3>
+        <ul class="mt-espacio-6 flex flex-wrap gap-espacio-10">
+          @for (color of estado.ficha.colores; track $index) {
+            <li class="flex items-center gap-espacio-6 text-cuerpo-secundario-12-5">
+              <span
+                aria-hidden="true"
+                class="size-6 rounded-chip border border-tinta/10"
+                [style.background-color]="color.hex"
+              ></span>
+              {{ color.nombre ?? color.hex }}
+            </li>
+          } @empty {
+            <li class="text-cuerpo-secundario-12-5 text-texto-secundario">
+              Tu ficha todavía no tiene colores.
+            </li>
+          }
+        </ul>
+
+        <h3 class="mt-espacio-10 font-bold text-tinta">Tonos</h3>
+        <ul class="mt-espacio-6 flex flex-wrap gap-espacio-8">
+          @for (tono of estado.ficha.tonos; track $index) {
+            <li class="chip cristal-claro">{{ tono }}</li>
+          } @empty {
+            <li class="text-cuerpo-secundario-12-5 text-texto-secundario">
+              Tu ficha todavía no tiene tonos.
+            </li>
+          }
+        </ul>
+      </app-tarjeta-cristal>
+
+      <fieldset [disabled]="subiendo">
+        <legend class="mb-espacio-8 font-display text-titulo-cifra-22 text-tinta">
+          Elige una referencia
+        </legend>
+        <div class="grid gap-espacio-10 sm:grid-cols-2 lg:grid-cols-3">
+          @for (referencia of estado.referencias; track referencia.id) {
+            <label
+              class="cristal-claro flex cursor-pointer flex-col gap-espacio-8 rounded-tarjeta-y-campo p-espacio-10"
+            >
+              @if (referencia.imagenUrl) {
+                <img
+                  [src]="referencia.imagenUrl"
+                  alt=""
+                  loading="lazy"
+                  class="aspect-[4/5] w-full rounded-chip object-cover"
+                />
+              }
+              <span class="flex items-center gap-espacio-6 font-bold text-tinta">
+                <input
+                  type="radio"
+                  name="referencia"
+                  [value]="referencia.id"
+                  [checked]="borrador().referenciaId === referencia.id"
+                  (change)="elegirReferencia(referencia)"
+                />
+                {{ referencia.titulo }}
+              </span>
+            </label>
+          } @empty {
+            <p class="text-cuerpo-secundario-12-5 text-texto-secundario">
+              Todavía no hay referencias disponibles.
+            </p>
+          }
+        </div>
+      </fieldset>
+
+      <app-boton [deshabilitado]="!puedeContinuar" (click)="continuar()">
+        Siguiente: local
+      </app-boton>
+    }
+  }
+</section>
