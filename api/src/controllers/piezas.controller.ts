@@ -1,8 +1,18 @@
 import type { Request, Response } from 'express';
-import { crearPieza, generarPieza } from '../services/piezas.services.js';
-import { piezaNueva } from '../validaciones/piezas.validaciones.js';
+import { crearPieza, generarPieza, listarPiezas } from '../services/piezas.services.js';
+import { listadoPiezas, piezaNueva } from '../validaciones/piezas.validaciones.js';
 import { leerIdRuta } from '../validaciones/comun.validaciones.js';
 import { ErrorApi } from '../utils/error-api.js';
+
+// GET /piezas
+export async function listar(req: Request, res: Response) {
+    const consulta = listadoPiezas.safeParse(req.query);
+    if (!consulta.success) {
+        throw new ErrorApi(400, 'VALIDACION', consulta.error.issues[0].message);
+    }
+
+    res.json(await listarPiezas(req.userId!, consulta.data));
+}
 
 // POST /piezas
 export async function crear(req: Request, res: Response) {
