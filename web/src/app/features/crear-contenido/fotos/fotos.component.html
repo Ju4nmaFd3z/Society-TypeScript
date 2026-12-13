@@ -1,0 +1,80 @@
+<section class="mx-auto flex w-full max-w-3xl flex-col gap-espacio-16">
+  <header>
+    <a routerLink="/crear/estetica" class="text-cuerpo-secundario-12-5 font-bold text-azul underline">← Volver a Estética</a>
+    <p class="mt-espacio-8 text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">Idea · Estética · Local</p>
+    <h1 class="mt-espacio-8 font-display text-titulo-pantalla-24 text-tinta">Fotos de tu local</h1>
+  </header>
+
+  <app-tarjeta-cristal>
+    <div class="flex items-baseline justify-between gap-espacio-8">
+      <h2 class="font-display text-titulo-cifra-22 text-tinta">Tus fotos</h2>
+      <p class="font-bold text-tinta">{{ fotos.length }} / {{ limites.max }}</p>
+    </div>
+    <p class="mt-espacio-6 text-cuerpo-secundario-12-5 text-texto-secundario">
+      {{ borrador().formato === 'HISTORIA' ? 'Una historia' : 'Un carrusel' }} lleva de {{ limites.min }} a
+      {{ limites.max }} fotos y cada una será una diapositiva. Se pasan a JPEG y pueden pesar hasta 10 MB.
+    </p>
+
+    <div class="mt-espacio-10">
+      <app-casilla [control]="derechos">
+        Tengo derechos sobre estas fotos y permiso de las personas que salen en ellas
+      </app-casilla>
+    </div>
+
+    <label
+      class="mt-espacio-10 flex cursor-pointer flex-col items-center rounded-tarjeta-y-campo border-2 border-dashed border-tinta/20 p-espacio-16 text-center text-texto-secundario"
+      (dragover)="$event.preventDefault()"
+      (drop)="soltar($event)"
+    >
+      Arrastra aquí tus fotos o pulsa para elegirlas
+      <input #selector type="file" accept="image/*" multiple class="sr-only" (change)="elegir(selector)" />
+    </label>
+
+    @if (error) {
+      <p role="alert" class="mt-espacio-8 text-alerta">{{ error }}</p>
+    }
+
+    @if (fotos.length > 0) {
+      <ul class="mt-espacio-10 grid grid-cols-3 gap-espacio-8 sm:grid-cols-5">
+        @for (foto of fotos; track foto) {
+          <li class="flex flex-col gap-espacio-6 text-cuerpo-pequeno-11-5">
+            <img [src]="foto.vistaPrevia" alt="" class="aspect-[4/5] w-full rounded-chip object-cover" [class.opacity-50]="!foto.recursoId" />
+            @if (foto.error) {
+              <span class="text-alerta">{{ foto.error }}</span>
+            } @else if (!foto.recursoId) {
+              <span class="text-texto-secundario">Subiendo…</span>
+            } @else if (foto.pixelada) {
+              <span class="text-texto-secundario">Saldrá pixelada</span>
+            }
+            <button type="button" class="text-left font-bold text-azul underline" (click)="quitar(foto)">Quitar</button>
+          </li>
+        }
+      </ul>
+    }
+  </app-tarjeta-cristal>
+
+  @if (subidas.length > 0) {
+    <app-tarjeta-cristal>
+      <h2 class="font-display text-titulo-cifra-22 text-tinta">Ya subidas</h2>
+      <ul class="mt-espacio-10 grid grid-cols-3 gap-espacio-8 sm:grid-cols-5">
+        @for (recurso of subidas; track recurso.id) {
+          <li>
+            <button
+              type="button"
+              class="block w-full"
+              [attr.aria-label]="'Usar la foto ' + ($index + 1)"
+              [disabled]="estaElegida(recurso)"
+              (click)="elegirSubida(recurso)"
+            >
+              <img [src]="recurso.url" alt="" loading="lazy" class="aspect-[4/5] w-full rounded-chip object-cover" [class.opacity-40]="estaElegida(recurso)" />
+            </button>
+          </li>
+        }
+      </ul>
+    </app-tarjeta-cristal>
+  }
+
+  <app-boton [deshabilitado]="!puedeGenerar" (click)="generar()">
+    {{ creando ? 'Creando…' : 'Generar contenido' }}
+  </app-boton>
+</section>
