@@ -1,13 +1,13 @@
-<section class="mx-auto flex w-full max-w-3xl flex-col gap-espacio-16">
+<section class="pagina">
   <header>
     <a routerLink="/resumen" class="text-cuerpo-secundario-12-5 font-bold text-azul underline">← Volver al resumen</a>
     <h1 class="mt-espacio-8 font-display text-titulo-pantalla-24 text-tinta">Crear contenido</h1>
   </header>
 
   @if (estado.tipo === 'cargando') {
-    <app-estado-cargando />
+    <app-estado-cargando class="ancho" />
   } @else if (estado.tipo === 'error') {
-    <app-estado-error mensaje="No hemos podido cargar esta pieza." (reintentar)="seguir()" />
+    <app-estado-error class="ancho" mensaje="No hemos podido cargar esta pieza." (reintentar)="seguir()" />
   } @else if (estado.tipo === 'conDatos') {
     @let pieza = estado.pieza;
     @let diapositiva = pieza.diapositivas[actual - 1];
@@ -73,9 +73,9 @@
     </app-tarjeta-cristal>
 
     @if (diapositiva) {
-      <app-tarjeta-cristal>
+      <section>
         <div class="flex items-baseline justify-between gap-espacio-8">
-          <h2 class="font-display text-titulo-cifra-22 text-tinta">¿Cambiar algo?</h2>
+          <h2 class="font-bold text-tinta">¿Cambiar algo?</h2>
           <p class="text-cuerpo-secundario-12-5 text-texto-secundario">{{ diapositiva.regeneracionesUsadas }}/{{ maxCambios }} cambios</p>
         </div>
 
@@ -90,14 +90,16 @@
               [control]="cambio"
               [error]="errorCambio"
             />
-            <app-boton variante="secundario" [deshabilitado]="!puedeCambiar(pieza, diapositiva)" (click)="regenerar()">
+            <app-boton class="self-start" variante="secundario" [deshabilitado]="!puedeCambiar(pieza, diapositiva)" (click)="regenerar()">
               Regenerar esta diapositiva
             </app-boton>
           </div>
         }
-      </app-tarjeta-cristal>
+      </section>
     }
 
-    <app-boton [deshabilitado]="!todasGeneradas(pieza)" (click)="publicar()">Descripción y hashtags</app-boton>
+    <div class="acciones">
+      <app-boton [deshabilitado]="!todasGeneradas(pieza)" (click)="publicar()">Descripción y hashtags</app-boton>
+    </div>
   }
 </section>

@@ -9,7 +9,6 @@ import { RestauranteApi } from '../../../core/api/restaurantes.api';
 import { BotonComponent } from '../../../shared/ui/boton/boton.component';
 import { EstadoCargandoComponent } from '../../../shared/ui/estado-cargando/estado-cargando.component';
 import { EstadoErrorComponent } from '../../../shared/ui/estado-error/estado-error.component';
-import { TarjetaCristalComponent } from '../../../shared/ui/tarjeta-cristal/tarjeta-cristal.component';
 import { CrearContenidoStore } from '../crear-contenido.store';
 
 type Estado =
@@ -33,7 +32,6 @@ const MAX_BYTES_REFERENCIA = 10 * 1024 * 1024;
     BotonComponent,
     EstadoCargandoComponent,
     EstadoErrorComponent,
-    TarjetaCristalComponent,
   ],
   templateUrl: './estetica.component.html',
 })

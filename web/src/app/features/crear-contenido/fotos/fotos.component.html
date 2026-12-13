@@ -1,4 +1,4 @@
-<section class="mx-auto flex w-full max-w-3xl flex-col gap-espacio-16">
+<section class="pagina">
   <header>
     <a routerLink="/crear/estetica" class="text-cuerpo-secundario-12-5 font-bold text-azul underline">← Volver a Estética</a>
     <p class="mt-espacio-8 text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">Idea · Estética · Local</p>
@@ -54,9 +54,10 @@
   </app-tarjeta-cristal>
 
   @if (subidas.length > 0) {
-    <app-tarjeta-cristal>
-      <h2 class="font-display text-titulo-cifra-22 text-tinta">Ya subidas</h2>
-      <ul class="mt-espacio-10 grid grid-cols-3 gap-espacio-8 sm:grid-cols-5">
+    <section>
+      <h2 class="font-bold text-tinta">Ya subidas</h2>
+      <p class="mt-espacio-6 text-cuerpo-secundario-12-5 text-texto-secundario">Pulsa una para añadirla.</p>
+      <ul class="mt-espacio-10 grid grid-cols-3 gap-espacio-8 sm:grid-cols-4">
         @for (recurso of subidas; track recurso.id) {
           <li>
             <button
@@ -71,10 +72,12 @@
           </li>
         }
       </ul>
-    </app-tarjeta-cristal>
+    </section>
   }
 
-  <app-boton [deshabilitado]="!puedeGenerar" (click)="generar()">
-    {{ creando ? 'Creando…' : 'Generar contenido' }}
-  </app-boton>
+  <div class="acciones">
+    <app-boton [deshabilitado]="!puedeGenerar" (click)="generar()">
+      {{ creando ? 'Creando…' : 'Generar contenido' }}
+    </app-boton>
+  </div>
 </section>
