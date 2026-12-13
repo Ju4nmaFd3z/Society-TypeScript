@@ -37,14 +37,9 @@ interface BloqueEnGrid {
 
 const BLOQUES: IdBloque[] = ['nombre', 'descripcion', 'valoracion', 'tonos', 'frase', 'colores', 'canales'];
 
-// Tamaños posibles (columnas × filas) a partir de tablet; en el móvil todo ocupa una columna.
+// Solo cambia el ancho: con doble alto los bloques cortos quedaban medio vacíos.
 // Tailwind necesita ver las clases escritas enteras, por eso no se montan con variables.
-const TAMANOS = [
-  'md:col-span-1 md:row-span-1',
-  'md:col-span-2 md:row-span-1',
-  'md:col-span-1 md:row-span-2',
-  'md:col-span-2 md:row-span-2',
-];
+const TAMANOS = ['md:col-span-1', 'md:col-span-2'];
 
 // S04 · Así te ve internet: la ficha que ha guardado el análisis
 @Component({

@@ -1,0 +1,105 @@
+<section class="pagina">
+  <header>
+    <a routerLink="/resumen" class="text-cuerpo-secundario-12-5 font-bold text-azul underline">← Volver al resumen</a>
+    <h1 class="mt-espacio-8 font-display text-titulo-pantalla-24 text-tinta">Crear contenido</h1>
+  </header>
+
+  @if (estado.tipo === 'cargando') {
+    <app-estado-cargando class="ancho" />
+  } @else if (estado.tipo === 'error') {
+    <app-estado-error class="ancho" mensaje="No hemos podido cargar esta pieza." (reintentar)="seguir()" />
+  } @else if (estado.tipo === 'conDatos') {
+    @let pieza = estado.pieza;
+    @let diapositiva = pieza.diapositivas[actual - 1];
+
+    <app-tarjeta-cristal>
+      @if (pieza.estado === 'GENERANDO') {
+        <p role="status" class="font-bold text-tinta">
+          Generando {{ enCurso(pieza) }} de {{ pieza.diapositivas.length }}
+          @if (pieza.tiempoRestanteSeg) {
+            · Quedan unos {{ pieza.tiempoRestanteSeg }} s
+          }
+        </p>
+      } @else if (pieza.estado === 'ERROR') {
+        <p role="alert" class="text-alerta">No hemos podido generar esta pieza.</p>
+      } @else {
+        <p class="font-bold text-tinta">Tu contenido está listo.</p>
+      }
+
+      @if (diapositiva) {
+        <figure class="mt-espacio-10">
+          @if (diapositiva.imagenUrl) {
+            <img
+              [src]="diapositiva.imagenUrl"
+              [alt]="diapositiva.texto ?? ''"
+              class="mx-auto w-full max-w-sm rounded-tarjeta-y-campo object-cover"
+              [style.aspect-ratio]="pieza.formato === 'HISTORIA' ? '9 / 16' : '4 / 5'"
+            />
+          } @else {
+            <div
+              class="mx-auto flex w-full max-w-sm items-center justify-center rounded-tarjeta-y-campo bg-tinta/5 text-texto-secundario"
+              [style.aspect-ratio]="pieza.formato === 'HISTORIA' ? '9 / 16' : '4 / 5'"
+            >
+              {{ nombreEstado[diapositiva.estado] }}…
+            </div>
+          }
+          <figcaption class="mt-espacio-6 text-center text-cuerpo-secundario-12-5 text-texto-secundario">
+            {{ actual }} de {{ pieza.diapositivas.length }} · {{ nombreEstado[diapositiva.estado] }}
+          </figcaption>
+        </figure>
+
+        @if (diapositiva.error) {
+          <p role="alert" class="mt-espacio-8 text-alerta">{{ mensajeError[diapositiva.error] }}</p>
+        }
+      } @else {
+        <p class="mt-espacio-10 text-texto-secundario">Preparando el plan de la pieza…</p>
+      }
+
+      <ol class="mt-espacio-10 flex flex-wrap gap-espacio-8">
+        @for (otra of pieza.diapositivas; track otra.posicion) {
+          <li>
+            <button
+              type="button"
+              class="chip cristal-claro"
+              [class.font-bold]="otra.posicion === actual"
+              [attr.aria-current]="otra.posicion === actual"
+              (click)="actual = otra.posicion"
+            >
+              {{ otra.posicion }} · {{ nombreEstado[otra.estado] }}
+            </button>
+          </li>
+        }
+      </ol>
+    </app-tarjeta-cristal>
+
+    @if (diapositiva) {
+      <section>
+        <div class="flex items-baseline justify-between gap-espacio-8">
+          <h2 class="font-bold text-tinta">¿Cambiar algo?</h2>
+          <p class="text-cuerpo-secundario-12-5 text-texto-secundario">{{ diapositiva.regeneracionesUsadas }}/{{ maxCambios }} cambios</p>
+        </div>
+
+        @if (diapositiva.regeneracionesUsadas >= maxCambios) {
+          <p class="mt-espacio-8 text-texto-secundario">Esta diapositiva ya no admite más cambios.</p>
+        } @else {
+          <div class="mt-espacio-8 flex flex-col gap-espacio-8">
+            <app-campo-cristal
+              etiqueta="Qué quieres cambiar"
+              marcador="Que se vea más la terraza"
+              ayuda="Entre 3 y 300 caracteres."
+              [control]="cambio"
+              [error]="errorCambio"
+            />
+            <app-boton class="self-start" variante="secundario" [deshabilitado]="!puedeCambiar(pieza, diapositiva)" (click)="regenerar()">
+              Regenerar esta diapositiva
+            </app-boton>
+          </div>
+        }
+      </section>
+    }
+
+    <div class="acciones">
+      <app-boton [deshabilitado]="!todasGeneradas(pieza)" (click)="publicar()">Descripción y hashtags</app-boton>
+    </div>
+  }
+</section>
