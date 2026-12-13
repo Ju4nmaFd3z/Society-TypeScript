@@ -1,7 +1,8 @@
 import { AfterViewInit, Component, ElementRef, EventEmitter, HostListener, Input, OnInit, Output } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, ValidatorFn } from '@angular/forms';
 import { BotonComponent } from '../../../shared/ui/boton/boton.component';
 import { CampoCristalComponent } from '../../../shared/ui/campo-cristal/campo-cristal.component';
+import { separarTonos, textoRecortado, tonosValidos } from '../../../shared/validadores/validadores';
 
 // Los campos de la ficha que se pueden cambiar con el lápiz
 export type CampoEditable = 'nombre' | 'descripcionCorta' | 'tonos' | 'fraseEjemplo';
@@ -14,6 +15,28 @@ const ETIQUETAS: Record<CampoEditable, string> = {
   descripcionCorta: 'Descripción corta',
   tonos: 'Tonos',
   fraseEjemplo: 'Frase de ejemplo',
+};
+
+const VALIDADORES: Record<CampoEditable, ValidatorFn> = {
+  nombre: textoRecortado(2, 80),
+  descripcionCorta: textoRecortado(0, 120),
+  tonos: tonosValidos,
+  fraseEjemplo: textoRecortado(0, 160),
+};
+
+const MENSAJES: Record<CampoEditable, Record<string, string>> = {
+  nombre: {
+    vacio: 'Escribe el nombre del local.',
+    corto: 'El nombre necesita al menos 2 caracteres.',
+    largo: 'El nombre no puede pasar de 80 caracteres.',
+  },
+  descripcionCorta: { largo: 'La descripción no puede pasar de 120 caracteres.' },
+  tonos: {
+    sinTonos: 'Escribe al menos un tono.',
+    demasiados: 'Elige como mucho 5 tonos.',
+    tonoLargo: 'Cada tono puede tener hasta 20 caracteres.',
+  },
+  fraseEjemplo: { largo: 'La frase no puede pasar de 160 caracteres.' },
 };
 
 // M04 · Editar un campo de la ficha
@@ -39,8 +62,9 @@ export class EdicionCampoComponent implements OnInit, AfterViewInit {
 
   constructor(private elemento: ElementRef<HTMLElement>) {}
 
-  // Los tonos se editan como una lista separada por comas
+  // En ngOnInit porque el validador depende del @Input campo; los tonos se editan separados por comas
   ngOnInit(): void {
+    this.formulario.controls.texto.setValidators(VALIDADORES[this.campo]);
     this.formulario.setValue({ texto: Array.isArray(this.valor) ? this.valor.join(', ') : this.valor });
   }
 
@@ -65,22 +89,9 @@ export class EdicionCampoComponent implements OnInit, AfterViewInit {
   }
 
   get errorTexto(): string {
-    if (!this.intentado) return '';
-    const texto = this.textoRecortado;
-    if (this.campo === 'nombre') {
-      if (!texto) return 'Escribe el nombre del local.';
-      if (texto.length < 2) return 'El nombre necesita al menos 2 caracteres.';
-      if (texto.length > 80) return 'El nombre no puede pasar de 80 caracteres.';
-    }
-    if (this.campo === 'descripcionCorta' && texto.length > 120) return 'La descripción no puede pasar de 120 caracteres.';
-    if (this.campo === 'fraseEjemplo' && texto.length > 160) return 'La frase no puede pasar de 160 caracteres.';
-    if (this.campo === 'tonos') {
-      const tonos = this.tonos;
-      if (tonos.length === 0) return 'Escribe al menos un tono.';
-      if (tonos.length > 5) return 'Elige como mucho 5 tonos.';
-      if (tonos.some((tono) => tono.length > 20)) return 'Cada tono puede tener hasta 20 caracteres.';
-    }
-    return '';
+    const errores = this.formulario.controls.texto.errors;
+    if (!this.intentado || !errores) return '';
+    return MENSAJES[this.campo][Object.keys(errores)[0]];
   }
 
   enviar(): void {
@@ -88,20 +99,10 @@ export class EdicionCampoComponent implements OnInit, AfterViewInit {
       return;
     }
     this.intentado = true;
-    if (this.errorTexto) {
+    if (this.formulario.invalid) {
       return;
     }
-    this.guardar.emit(this.campo === 'tonos' ? this.tonos : this.textoRecortado);
-  }
-
-  private get textoRecortado(): string {
-    return (this.formulario.controls.texto.value ?? '').trim();
-  }
-
-  private get tonos(): string[] {
-    return this.textoRecortado
-      .split(',')
-      .map((tono) => tono.trim())
-      .filter((tono) => tono !== '');
+    const texto = (this.formulario.controls.texto.value ?? '').trim();
+    this.guardar.emit(this.campo === 'tonos' ? separarTonos(texto) : texto);
   }
 }

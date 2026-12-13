@@ -6,6 +6,7 @@ import { CampoCristalComponent } from '../../../shared/ui/campo-cristal/campo-cr
 import { CasillaComponent } from '../../../shared/ui/casilla/casilla.component';
 import { ChipComponent } from '../../../shared/ui/chip/chip.component';
 import { TarjetaCristalComponent } from '../../../shared/ui/tarjeta-cristal/tarjeta-cristal.component';
+import { casillaMarcada } from '../../../shared/validadores/validadores';
 import { AltaService, ResultadoAlta, TipoLocal } from '../alta.service';
 
 // S02M · Alta manual, para el local que no aparece en Google Maps
@@ -34,16 +35,19 @@ export class ManualComponent {
     { valor: 'OTRO', etiqueta: 'Otro' },
   ];
 
-  formulario = new FormGroup({
-    nombre: new FormControl('', [Validators.required, Validators.minLength(2), Validators.maxLength(80)]),
-    tipo: new FormControl<TipoLocal | null>(null, Validators.required),
-    direccion: new FormControl('', [Validators.required, Validators.minLength(3), Validators.maxLength(120)]),
-    municipio: new FormControl('', [Validators.required, Validators.minLength(2), Validators.maxLength(60)]),
-    web: new FormControl('', Validators.pattern(/^https:\/\/[^\s/]+\.[^\s]+$/)),
-    // Admite la arroba y las mayúsculas mientras se escribe; al guardar se quitan
-    instagram: new FormControl('', Validators.pattern(/^@?[a-zA-Z0-9._]{1,30}$/)),
-    declaraGestor: new FormControl(false),
-  });
+  formulario = new FormGroup(
+    {
+      nombre: new FormControl('', [Validators.required, Validators.minLength(2), Validators.maxLength(80)]),
+      tipo: new FormControl<TipoLocal | null>(null, Validators.required),
+      direccion: new FormControl('', [Validators.required, Validators.minLength(3), Validators.maxLength(120)]),
+      municipio: new FormControl('', [Validators.required, Validators.minLength(2), Validators.maxLength(60)]),
+      web: new FormControl('', Validators.pattern(/^https:\/\/[^\s/]+\.[^\s]+$/)),
+      // Admite la arroba y las mayúsculas mientras se escribe; al guardar se quitan
+      instagram: new FormControl('', Validators.pattern(/^@?[a-zA-Z0-9._]{1,30}$/)),
+      declaraGestor: new FormControl(false),
+    },
+    { validators: casillaMarcada('declaraGestor') },
+  );
 
   constructor(
     private alta: AltaService,
@@ -97,10 +101,9 @@ export class ManualComponent {
   }
 
   get errorDeclaraGestor(): string {
-    if (this.intentado && !this.formulario.controls.declaraGestor.value) {
-      return 'Para dar de alta el local tienes que declarar que lo gestionas.';
-    }
-    return '';
+    return this.intentado && this.formulario.hasError('casillaSinMarcar')
+      ? 'Para dar de alta el local tienes que declarar que lo gestionas.'
+      : '';
   }
 
   elegirTipo(tipo: TipoLocal): void {
@@ -124,7 +127,7 @@ export class ManualComponent {
       instagram: (valores.instagram ?? '').trim().replace(/^@/, '').toLowerCase(),
     });
 
-    if (this.formulario.invalid || this.errorDeclaraGestor) {
+    if (this.formulario.invalid) {
       return;
     }
 

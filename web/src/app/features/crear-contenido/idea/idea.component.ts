@@ -1,9 +1,10 @@
 import { Component, inject } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import type { components } from '../../../core/api/contrato';
 import { BotonComponent } from '../../../shared/ui/boton/boton.component';
 import { TarjetaCristalComponent } from '../../../shared/ui/tarjeta-cristal/tarjeta-cristal.component';
+import { condicionesSegunTipo, textoRecortado } from '../../../shared/validadores/validadores';
 import { CrearContenidoStore } from '../crear-contenido.store';
 
 type Formato = components['schemas']['Formato'];
@@ -48,21 +49,24 @@ export class IdeaComponent {
     }>;
   }>;
 
-  protected errores: string[] = [];
+  protected intentado = false;
 
   constructor() {
     const { formato, idea, tipo, condiciones } = this.store.borrador();
 
-    this.formulario = new FormGroup({
-      formato: new FormControl(formato),
-      idea: new FormControl(idea, { nonNullable: true }),
-      tipo: new FormControl(tipo),
-      condiciones: new FormGroup({
-        precio: new FormControl(condiciones?.precio ?? '', { nonNullable: true }),
-        fechas: new FormControl(condiciones?.fechas ?? '', { nonNullable: true }),
-        limites: new FormControl(condiciones?.limites ?? '', { nonNullable: true }),
-      }),
-    });
+    this.formulario = new FormGroup(
+      {
+        formato: new FormControl(formato, Validators.required),
+        idea: new FormControl(idea, { nonNullable: true, validators: textoRecortado(10, 300) }),
+        tipo: new FormControl(tipo, Validators.required),
+        condiciones: new FormGroup({
+          precio: new FormControl(condiciones?.precio ?? '', { nonNullable: true }),
+          fechas: new FormControl(condiciones?.fechas ?? '', { nonNullable: true }),
+          limites: new FormControl(condiciones?.limites ?? '', { nonNullable: true }),
+        }),
+      },
+      { validators: condicionesSegunTipo },
+    );
   }
 
   protected get requiereCondiciones(): boolean {
@@ -70,38 +74,38 @@ export class IdeaComponent {
     return tipo === 'OFERTA' || tipo === 'EVENTO';
   }
 
-  protected continuar(): void {
-    const datos = this.formulario.getRawValue();
-    const idea = datos.idea.trim();
+  protected get errores(): string[] {
+    if (!this.intentado) return [];
+    const { formato, idea, tipo } = this.formulario.controls;
     const errores: string[] = [];
-    let condiciones: Condiciones | undefined;
 
-    if (!datos.formato) errores.push('Elige un formato.');
-    if (idea.length < 10 || idea.length > 300) {
-      errores.push('Escribe una idea de entre 10 y 300 caracteres.');
-    }
-    if (!datos.tipo) errores.push('Elige un tipo de publicación.');
+    if (formato.invalid) errores.push('Elige un formato.');
+    if (idea.invalid) errores.push('Escribe una idea de entre 10 y 300 caracteres.');
+    if (tipo.invalid) errores.push('Elige un tipo de publicación.');
+    if (this.formulario.hasError('sinCondiciones')) errores.push('Indica al menos el precio, las fechas o los límites.');
+    if (this.formulario.hasError('condicionLarga')) errores.push('Cada condición admite como máximo 120 caracteres.');
 
+    return errores;
+  }
+
+  protected continuar(): void {
+    this.intentado = true;
+    if (this.formulario.invalid) return;
+
+    const { formato, idea, tipo, condiciones } = this.formulario.getRawValue();
+
+    // Solo se envían las condiciones escritas, y solo si el tipo las pide
+    let escritas: Condiciones | undefined;
     if (this.requiereCondiciones) {
-      condiciones = {};
-
-      for (const { campo, etiqueta } of this.camposCondiciones) {
-        const valor = datos.condiciones[campo].trim();
-        if (valor) condiciones[campo] = valor;
-        if (valor.length > 120) {
-          errores.push(`${etiqueta} admite como máximo 120 caracteres.`);
-        }
-      }
-
-      if (Object.keys(condiciones).length === 0) {
-        errores.push('Indica al menos el precio, las fechas o los límites.');
+      escritas = {};
+      for (const { campo } of this.camposCondiciones) {
+        const valor = condiciones[campo].trim();
+        if (valor) escritas[campo] = valor;
       }
     }
 
-    this.errores = errores;
-    if (errores.length > 0 || !datos.formato || !datos.tipo) return;
-
-    this.store.guardarIdea({ formato: datos.formato, idea, tipo: datos.tipo, condiciones });
+    // Validators.required ya garantiza que formato y tipo no son null
+    this.store.guardarIdea({ formato: formato!, idea: idea.trim(), tipo: tipo!, condiciones: escritas });
     void this.router.navigateByUrl('/crear/estetica');
   }
 }
