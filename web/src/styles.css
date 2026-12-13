@@ -36,6 +36,7 @@
   --color-positivo: #1f9d6b;
   --color-alerta: #d64545;
   --color-tinta-violeta: #221d3b;
+  --color-carbon: #1c1d20;
 
   /* Estilos de texto */
   --text-titulo-grande-31: 31px;
@@ -317,4 +318,78 @@
     font-size: var(--text-cuerpo-intro-15);
     font-weight: 500;
   }
+
+  /* Página del panel: dos columnas en escritorio; la cabecera y lo marcado con .ancho ocupan las dos */
+  .pagina {
+    display: grid;
+    gap: var(--spacing-espacio-16);
+    align-items: start;
+    width: 100%;
+    max-width: 72rem;
+    margin-inline: auto;
+  }
+  @media (width >= 64rem) {
+    .pagina {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .pagina > header,
+    .pagina > .ancho {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* Fila de botones al pie: a la derecha y a su tamaño, nunca estirados */
+  .acciones {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--spacing-espacio-10);
+    padding-top: var(--spacing-espacio-14);
+    border-top: 1px solid rgb(255 255 255 / 0.08);
+  }
+
+  /* Miniaturas compactas: caben cinco por fila en escritorio */
+  .galeria {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: var(--spacing-espacio-10);
+  }
+}
+
+/*
+ * Área de contenido en carbón. Va fuera de las capas para ganar a los componentes:
+ * redefine los colores de texto y oscurece el cristal, así cada pantalla se adapta sin tocarla.
+ */
+.carbon {
+  --color-tinta: #eceef0;
+  --color-texto-secundario: #c4c8cd;
+  --color-texto-terciario: #9ea4ab;
+  --color-alerta: #ff8a80;
+  background-color: var(--color-carbon);
+  color: var(--color-tinta);
+}
+.carbon :is(.cristal-claro, .cristal-estandar) {
+  --relleno-a: rgb(255 255 255 / 0.08);
+  --relleno-b: rgb(255 255 255 / 0.04);
+}
+.carbon .cristal-denso {
+  --relleno-a: rgb(42 44 48 / 0.97);
+  --relleno-b: rgb(36 38 42 / 0.97);
+}
+.carbon :is(.cristal-claro, .cristal-estandar, .cristal-denso) {
+  box-shadow: 0 12px 30px -14px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+.carbon :is(.cristal-claro, .cristal-estandar, .cristal-denso)::before {
+  opacity: 0.15;
+}
+.carbon .campo-texto {
+  background-color: rgb(255 255 255 / 0.08);
+}
+.carbon .boton-primario {
+  color: #16161a;
+}
+.carbon .text-azul {
+  color: #9fb0ff;
 }
