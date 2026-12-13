@@ -48,7 +48,7 @@
               <app-casilla [control]="confirmacion.controls.declaraGestor">Soy propietario o gestor</app-casilla>
               <app-boton
                 [anchoCompleto]="true"
-                [deshabilitado]="!confirmacion.controls.declaraGestor.value || creando"
+                [deshabilitado]="confirmacion.invalid || creando"
                 (click)="esMiLocal()"
               >
                 {{ creando ? 'Guardando…' : 'Es mi local' }}

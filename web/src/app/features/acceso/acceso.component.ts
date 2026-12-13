@@ -8,6 +8,7 @@ import { CasillaComponent } from '../../shared/ui/casilla/casilla.component';
 import { ChipComponent } from '../../shared/ui/chip/chip.component';
 import { TarjetaCristalComponent } from '../../shared/ui/tarjeta-cristal/tarjeta-cristal.component';
 import { ErrorSociety } from '../../core/api/error-society';
+import { casillaMarcada } from '../../shared/validadores/validadores';
 
 // S01A · Acceso: crear cuenta o iniciar sesión (con la API real)
 @Component({
@@ -28,11 +29,15 @@ export class AccesoComponent {
   intentado = false;
   mensajeError = '';
 
-  formulario = new FormGroup({
-    correo: new FormControl('', [Validators.required, Validators.email, Validators.maxLength(254)]),
-    contrasena: new FormControl('', [Validators.required, Validators.minLength(8)]),
-    terminos: new FormControl(false),
-  });
+  formulario = new FormGroup(
+    {
+      correo: new FormControl('', [Validators.required, Validators.email, Validators.maxLength(254)]),
+      contrasena: new FormControl('', [Validators.required, Validators.minLength(8)]),
+      terminos: new FormControl(false),
+    },
+    // Los términos solo son obligatorios al crear la cuenta
+    { validators: casillaMarcada('terminos', () => this.modo === 'crear') },
+  );
 
   constructor(
     private sesion: SesionService,
@@ -43,6 +48,8 @@ export class AccesoComponent {
     this.modo = modo;
     this.intentado = false;
     this.mensajeError = '';
+    // El modo no es un campo, así que el grupo no se revalida solo al cambiarlo
+    this.formulario.updateValueAndValidity();
   }
 
   // Los errores solo se enseñan si el campo se ha tocado o se ha pulsado «Continuar»
@@ -63,19 +70,17 @@ export class AccesoComponent {
     return '';
   }
 
-  // Los términos solo son obligatorios al crear la cuenta
   get errorTerminos(): string {
-    if (this.intentado && this.modo === 'crear' && !this.formulario.controls.terminos.value) {
-      return 'Para crear la cuenta tienes que aceptar los términos y la política de privacidad.';
-    }
-    return '';
+    return this.intentado && this.formulario.hasError('casillaSinMarcar')
+      ? 'Para crear la cuenta tienes que aceptar los términos y la política de privacidad.'
+      : '';
   }
 
   async enviar(): Promise<void> {
     this.intentado = true;
     this.mensajeError = '';
 
-    if (this.formulario.invalid || this.errorTerminos) {
+    if (this.formulario.invalid) {
       return;
     }
 

@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { BotonComponent } from '../../../shared/ui/boton/boton.component';
 import { CampoCristalComponent } from '../../../shared/ui/campo-cristal/campo-cristal.component';
@@ -8,6 +8,7 @@ import { EstadoCargandoComponent } from '../../../shared/ui/estado-cargando/esta
 import { EstadoErrorComponent } from '../../../shared/ui/estado-error/estado-error.component';
 import { EstadoVacioComponent } from '../../../shared/ui/estado-vacio/estado-vacio.component';
 import { TarjetaCristalComponent } from '../../../shared/ui/tarjeta-cristal/tarjeta-cristal.component';
+import { casillaMarcada, textoRecortado } from '../../../shared/validadores/validadores';
 import { AltaService, LugarRespuesta, ResultadoAlta } from '../alta.service';
 import { FotosLugarComponent } from './fotos-lugar/fotos-lugar.component';
 
@@ -42,12 +43,13 @@ export class BuscarComponent {
   mensajeAlta = '';
 
   busqueda = new FormGroup({
-    texto: new FormControl('', [Validators.required, Validators.minLength(3), Validators.maxLength(100)]),
+    texto: new FormControl('', textoRecortado(3, 100)),
   });
 
-  confirmacion = new FormGroup({
-    declaraGestor: new FormControl(false),
-  });
+  confirmacion = new FormGroup(
+    { declaraGestor: new FormControl(false) },
+    { validators: casillaMarcada('declaraGestor') },
+  );
 
   // «Ver más» pide la página siguiente del mismo texto, aunque el buscador ya haya cambiado
   private textoBuscado = '';
@@ -58,11 +60,11 @@ export class BuscarComponent {
   ) {}
 
   buscar(): void {
-    const texto = (this.busqueda.controls.texto.value ?? '').trim();
-    if (texto.length < 3 || texto.length > 100) {
+    if (this.busqueda.invalid) {
       return;
     }
 
+    const texto = (this.busqueda.controls.texto.value ?? '').trim();
     this.textoBuscado = texto;
     this.elegido = null;
     this.estado = { tipo: 'cargando' };
@@ -113,7 +115,7 @@ export class BuscarComponent {
   }
 
   esMiLocal(): void {
-    if (!this.elegido || !this.confirmacion.controls.declaraGestor.value || this.creando) {
+    if (!this.elegido || this.confirmacion.invalid || this.creando) {
       return;
     }
 
