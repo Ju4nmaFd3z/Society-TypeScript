@@ -1,5 +1,5 @@
 import { prisma } from '../db/prisma.js';
-import type { Prisma } from '../generated/prisma/client.js';
+import type { Prisma, estado_oportunidad } from '../generated/prisma/client.js';
 import { ErrorApi } from '../utils/error-api.js';
 import type { CambioOportunidad } from '../validaciones/oportunidades.validaciones.js';
 
@@ -56,7 +56,7 @@ async function buscarMia(userId: string, id: string): Promise<FilaOportunidad> {
 }
 
 // GET /restaurantes/{id}/oportunidades. No se pagina: el análisis crea 2 o 3.
-export async function listarOportunidades(userId: string, restauranteId: string, estados: string[]) {
+export async function listarOportunidades(userId: string, restauranteId: string, estados: estado_oportunidad[]) {
     const local = await prisma.restaurante.findFirst({
         where: { id: restauranteId, owner_id: userId },
         select: { id: true },
