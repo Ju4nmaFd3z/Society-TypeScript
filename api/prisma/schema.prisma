@@ -215,6 +215,9 @@ model pieza {
   referencia_id         String              @db.Uuid
   referencia            referencia_estetica @relation(fields: [referencia_id], references: [id])
   estado                estado_pieza        @default(BORRADOR)
+  pie                   String? // texto de la publicación, lo propone PLAN_PIEZA. No se usa en historias
+  hashtags              String[]            @default([]) // de 0 a 5, con # delante. No se usan en historias
+  texto_alt             String? // descripción de la imagen para quien no la ve
   campana_id            String?             @db.Uuid // la campaña a la que pertenece, si tiene
   campana               campana?            @relation(fields: [campana_id], references: [id], onDelete: SetNull)
   trabajo_id            String?             @unique @db.Uuid // el trabajo PLAN_PIEZA que la genera
@@ -263,14 +266,19 @@ model pieza_recurso {
 }
 
 // Una imagen de la pieza: una por foto. Se crean al generar y cuentan para el
-// límite de 40 al día (D-32). Los textos y la imagen los añaden SOCIETY-86 y 87.
+// límite de 40 al día (D-32). Los textos los pone PLAN_PIEZA (SOCIETY-86)
+// y la imagen IMAGEN_DIAPOSITIVA (SOCIETY-87).
 model diapositiva {
-  id                    String   @id @default(uuid()) @db.Uuid
-  pieza_id              String   @db.Uuid
-  pieza                 pieza    @relation(fields: [pieza_id], references: [id], onDelete: Cascade)
+  id                    String             @id @default(uuid()) @db.Uuid
+  pieza_id              String             @db.Uuid
+  pieza                 pieza              @relation(fields: [pieza_id], references: [id], onDelete: Cascade)
   orden                 Int // 1, 2, 3...
-  regeneraciones_usadas Int      @default(0) // como máximo 3 (D-17)
-  creado_en             DateTime @default(now()) @db.Timestamptz(6)
+  estado                estado_diapositiva @default(PENDIENTE)
+  funcion               String? // su papel en la pieza, por ejemplo Portada
+  texto                 String? // el texto que lleva la imagen
+  prompt_imagen         String? // lo que se le pide al modelo de imagen para esta foto
+  regeneraciones_usadas Int                @default(0) // como máximo 3 (D-17)
+  creado_en             DateTime           @default(now()) @db.Timestamptz(6)
 
   @@unique([pieza_id, orden])
 }
@@ -388,6 +396,14 @@ enum estado_pieza {
   PUBLICANDO
   PUBLICADA
   ERROR_PUBLICACION
+}
+
+// PENDIENTE → GENERANDO → GENERADA (o ERROR). La imagen llega con SOCIETY-87
+enum estado_diapositiva {
+  PENDIENTE
+  GENERANDO
+  GENERADA
+  ERROR
 }
 
 // BORRADOR al crearla desde una oportunidad; [P1] PLANIFICANDO y LISTA con el plan de campaña
