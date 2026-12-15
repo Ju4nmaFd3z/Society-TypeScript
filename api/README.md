@@ -112,7 +112,7 @@ Prisma 7 sobre el Postgres de Supabase. Se usan dos conexiones:
 
 | Archivo | Para qué |
 |---|---|
-| [prisma/schema.prisma](prisma/schema.prisma) | las tablas. Nombres en castellano `snake_case` (D-21), según el diccionario de datos |
+| [prisma/schema.prisma](prisma/schema.prisma) | las 17 tablas, sus relaciones y los estados como `enum` (Postgres no deja guardar un estado que no existe). Nombres en castellano `snake_case` (D-21), según el diccionario de datos |
 | `prisma/migrations/` | el SQL de cada cambio. Se sube a git y no se edita a mano una vez aplicado |
 | `src/generated/prisma/` | cliente generado por `prisma generate`. No se sube a git |
 
@@ -125,8 +125,10 @@ Todas las tablas llevan RLS activado y sin políticas: así no se pueden leer co
 | `npm run db:migrar` | aplica en Supabase las migraciones pendientes |
 | `npm run db:comprobar` | comprueba que la API lee la tabla `restaurante` |
 | `npx prisma migrate dev --name <nombre>` | tras cambiar el schema, crea una migración nueva y la aplica |
-| `npx prisma db seed` | carga los datos de prueba: el catálogo de referencias estéticas. Sube a Storage las imágenes de [prisma/catalogo/](prisma/catalogo/) que aparecen en `referencias.json` y guarda sus filas. Se puede repetir |
+| `npx prisma db seed` | carga los datos de la demo: el catálogo de referencias estéticas (sube a Storage las imágenes de [prisma/catalogo/](prisma/catalogo/) que aparecen en `referencias.json`) y el local ficticio «Bar El Boquerón Dorado» (D-37) con su usuario, ficha, análisis y 3 oportunidades. El usuario sale de `SEED_DEMO_EMAIL` y `SEED_DEMO_PASSWORD`. Se puede repetir |
 | `npx prisma studio` | ver y editar los datos en el navegador |
+
+**No usar `npx prisma migrate reset` contra Supabase:** borra todas las tablas y sus datos, y con ellas lo que no está en las migraciones (el aviso y el barrido de `activar-trabajos.sql`). Para dejar la demo lista basta con `npm run db:migrar` y `npx prisma db seed`.
 
 ## Despliegue en Vercel
 
