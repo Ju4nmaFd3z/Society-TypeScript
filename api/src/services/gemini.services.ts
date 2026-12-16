@@ -29,8 +29,9 @@ type Interpretacion<T> = { ok: true; datos: T } | { ok: false; problema: string 
 
 const URL_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
-// Modelo fijo: si se cambia aquí, cambia para todos los locales a la vez
-const MODELO = 'gemini-4-hydrogen';
+// El mismo modelo para todos los locales. GEMINI_TEXTO_MODELO permite cambiarlo
+// desde Vercel sin tocar el código, por ejemplo si este está saturado (503)
+const MODELO = process.env.GEMINI_TEXTO_MODELO ?? 'gemini-4-hydrogen';
 
 // En las pruebas, 'medium' tardó 99 s y 'low' 6,5 s con un resultado igual de útil
 const NIVEL_RAZONAMIENTO = 'low';
