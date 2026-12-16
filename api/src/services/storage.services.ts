@@ -2,7 +2,7 @@ import { supabase } from '../db/supabase.js';
 import { ErrorApi } from '../utils/error-api.js';
 
 // Buckets privados de Supabase Storage (prisma/sql/crear-buckets.sql)
-export type Bucket = 'recursos' | 'referencias';
+export type Bucket = 'recursos' | 'referencias' | 'generadas';
 
 // Las URL de lectura caducan en 1 h: el cliente las usa enseguida y no se guardan
 const LECTURA_SEGUNDOS = 60 * 60;
@@ -60,4 +60,21 @@ export async function crearUrlsLectura(bucket: Bucket, rutas: string[]): Promise
         }
     }
     return urls;
+}
+
+// Descarga un archivo de Storage. Lo usa el worker para leer la foto real del local
+export async function descargarArchivo(bucket: Bucket, ruta: string): Promise<Buffer> {
+    const { data, error } = await supabase.storage.from(bucket).download(ruta);
+    if (error || !data) {
+        throw new ErrorApi(503, 'PROVEEDOR_NO_DISPONIBLE', `No se ha podido descargar ${ruta}`, true);
+    }
+    return Buffer.from(await data.arrayBuffer());
+}
+
+// Sube un archivo desde la API. upsert: si ya existe (un reintento), se sustituye
+export async function subirArchivo(bucket: Bucket, ruta: string, datos: Buffer, tipo: string): Promise<void> {
+    const { error } = await supabase.storage.from(bucket).upload(ruta, datos, { contentType: tipo, upsert: true });
+    if (error) {
+        throw new ErrorApi(503, 'PROVEEDOR_NO_DISPONIBLE', `No se ha podido subir ${ruta}`, true);
+    }
 }

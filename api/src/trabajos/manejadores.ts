@@ -1,5 +1,6 @@
 import type { Prisma, trabajo } from '../generated/prisma/client.js';
 import { analisis } from './analisis.js';
+import { imagenDiapositiva } from './imagen-diapositiva.js';
 import { planPieza } from './plan-pieza.js';
 
 // Lo que devuelve cada fase: o el trabajo ha terminado, o queda otra fase.
@@ -31,10 +32,11 @@ async function prueba(t: trabajo): Promise<ResultadoFase> {
     return { terminado: false };
 }
 
-// Cada tipo de trabajo con su función. IMAGEN_DIAPOSITIVA, PUBLICAR_INSTAGRAM...
+// Cada tipo de trabajo con su función. PUBLICAR_INSTAGRAM y RENOVAR_TOKENS_IG
 // se irán añadiendo aquí en sus tareas.
 export const manejadores: Record<string, Manejador> = {
     PRUEBA: prueba,
     ANALISIS: analisis,
     PLAN_PIEZA: planPieza,
+    IMAGEN_DIAPOSITIVA: imagenDiapositiva,
 };
