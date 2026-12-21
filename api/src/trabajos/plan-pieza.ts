@@ -8,7 +8,7 @@ import type { ResultadoFase } from './manejadores.js';
 // Reintentos de la fase antes de darla por perdida (los mismos que usa el worker)
 const MAX_REINTENTOS = 3;
 
-// No es una constante porque el esquema cambia según el número de fotos
+// No es una constante porque el esquema cambia según el número de diapositivas
 function instrucciones(esquema: ReturnType<typeof esquemaPlanPieza>, formato: string): string {
     const usoDelPie = formato === 'HISTORIA'
         ? 'Es una historia: el pie y los hashtags no se publican, pero devuélvelos igualmente.'
@@ -18,7 +18,8 @@ function instrucciones(esquema: ReturnType<typeof esquemaPlanPieza>, formato: st
 Con los datos del local y la idea del dueño, escribe el plan de una publicación de Instagram.
 
 Reglas:
-- Una diapositiva por foto real del local, en el mismo orden. La primera es la portada.
+- Las diapositivas van en orden y la primera es la portada. Cada una usa una foto real del local: la 1 la foto 1, la 2 la foto 2... Si hay menos fotos que diapositivas, se vuelve a empezar por la foto 1.
+- Si una foto sale en varias diapositivas, cambia el ángulo y el encuadre en cada una para que no parezca la misma imagen.
 - funcion: el papel de la diapositiva, en una o dos palabras (Portada, Plato, Ambiente, Llamada a la acción...).
 - texto: lo que va escrito sobre la imagen. Corto, que se lea de un vistazo.
 - promptImagen: en inglés, cómo convertir esa foto real en un post con la estética de la referencia: ángulo de cámara, encuadre, luz y dónde y cómo va el texto. El plato, el local y las personas no cambian.
@@ -56,6 +57,7 @@ export async function planPieza(t: trabajo): Promise<ResultadoFase> {
                 },
             },
             diapositivas: { orderBy: { orden: 'asc' }, select: { id: true, orden: true, regeneraciones_usadas: true } },
+            _count: { select: { recursos: true } },
         },
     });
 
@@ -80,7 +82,8 @@ export async function planPieza(t: trabajo): Promise<ResultadoFase> {
             tipo: pieza.tipo,
             idea: pieza.idea,
             condiciones: pieza.condiciones,
-            fotos: pieza.diapositivas.length,
+            fotos: pieza._count.recursos,
+            diapositivas: pieza.diapositivas.length,
         },
         referencia: pieza.referencia,
     };

@@ -4,6 +4,7 @@ import type { LlamadaGemini } from '../services/gemini.services.js';
 import { generarImagen, imagenConfigurada } from '../services/imagen.services.js';
 import { descargarArchivo, subirArchivo } from '../services/storage.services.js';
 import { ErrorApi } from '../utils/error-api.js';
+import { fotoDeLaDiapositiva } from '../utils/diapositivas.js';
 import { recortarDiapositiva, type Formato } from '../utils/recorte.js';
 import type { ResultadoFase } from './manejadores.js';
 
@@ -75,8 +76,9 @@ export async function imagenDiapositiva(t: trabajo): Promise<ResultadoFase> {
             throw new Error('Falta GEMINI_API_KEY: sin ella no se pueden diseñar las diapositivas');
         }
 
-        // La foto real que va en esta diapositiva: la del mismo orden
-        const foto = pieza.recursos.find((r) => r.orden === diapositiva.orden)?.recurso;
+        // La foto real que va en esta diapositiva. Si hay menos fotos que diapositivas, se repiten en orden
+        const orden = fotoDeLaDiapositiva(diapositiva.orden, pieza.recursos.length);
+        const foto = pieza.recursos.find((r) => r.orden === orden)?.recurso;
         if (!foto) {
             throw new Error(`La pieza no tiene foto para la diapositiva ${diapositiva.orden}`);
         }
@@ -110,6 +112,12 @@ export async function imagenDiapositiva(t: trabajo): Promise<ResultadoFase> {
                 data: { estado: 'ERROR', error: esModeracion ? 'MODERACION' : 'INTERNO' },
             });
             await prisma.pieza.updateMany({ where: { id: pieza.id, estado: 'GENERANDO' }, data: { estado: 'ERROR' } });
+
+            // Las que no han salido tampoco van a salir: sus trabajos ven la pieza en ERROR y paran
+            await prisma.diapositiva.updateMany({
+                where: { pieza_id: pieza.id, estado: { in: ['PENDIENTE', 'GENERANDO'] } },
+                data: { estado: 'ERROR', error: 'INTERNO' },
+            });
         }
         throw e;
     } finally {

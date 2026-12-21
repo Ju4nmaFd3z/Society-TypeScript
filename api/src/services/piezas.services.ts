@@ -1,5 +1,6 @@
 import { prisma } from '../db/prisma.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { numeroDeDiapositivas } from '../utils/diapositivas.js';
 import { ErrorApi } from '../utils/error-api.js';
 import type { ListadoPiezas, PiezaNueva } from '../validaciones/piezas.validaciones.js';
 import { idDeMiLocal } from './restaurantes.services.js';
@@ -90,7 +91,7 @@ export async function generarPieza(userId: string, piezaId: string): Promise<Pie
 
         const pieza = await tx.pieza.findFirst({
             where: { id: piezaId, restaurante_id: restauranteId },
-            select: { id: true, estado: true, _count: { select: { recursos: true } } },
+            select: { id: true, estado: true, formato: true, _count: { select: { recursos: true } } },
         });
         if (!pieza) {
             throw new ErrorApi(404, 'NO_ENCONTRADO', 'No existe esa pieza');
@@ -102,8 +103,8 @@ export async function generarPieza(userId: string, piezaId: string): Promise<Pie
             throw new ErrorApi(409, 'CONFLICTO', 'Esta pieza ya se generó');
         }
 
-        // Una imagen por foto
-        const nuevas = pieza._count.recursos;
+        // Una imagen por diapositiva
+        const nuevas = numeroDeDiapositivas(pieza.formato, pieza._count.recursos);
         if (await imagenesDelDia(tx, restauranteId) + nuevas > IMAGENES_AL_DIA) {
             throw new ErrorApi(429, 'LIMITE_ALCANZADO', 'Has llegado al límite de 40 imágenes al día', true);
         }

@@ -630,7 +630,8 @@ export interface paths {
          *     `POST /piezas/{id}/generar`.
          *
          *     Reglas (D-16): cada foto será una diapositiva.
-         *     - `CARRUSEL`: de 3 a 5 fotos (1080×1350).
+         *     - `CARRUSEL`: de 1 a 5 fotos (1080×1350). Siempre tiene al menos 3 diapositivas:
+         *       con 1 o 2 fotos, se vuelven a usar en orden (1, 1, 1 o 1, 2, 1).
          *     - `HISTORIA`: de 1 a 3 fotos (1080×1920).
          *     - `condiciones` es obligatorio si `tipo` es `OFERTA` o `EVENTO`, con al menos un campo.
          *       La IA no puede inventar precios ni fechas: solo usa los que escribe el dueño.
@@ -1158,7 +1159,7 @@ export interface components {
          */
         Confianza: "OBSERVADO" | "ESTIMADO" | "HIPOTESIS";
         /**
-         * @description `CARRUSEL`: de 3 a 5 imágenes 1080×1350. `HISTORIA`: de 1 a 3 pantallas 1080×1920 (D-16).
+         * @description `CARRUSEL`: de 3 a 5 imágenes 1080×1350, con 1 a 5 fotos. `HISTORIA`: de 1 a 3 pantallas 1080×1920 (D-16).
          * @enum {string}
          */
         Formato: "CARRUSEL" | "HISTORIA";
@@ -1420,7 +1421,7 @@ export interface components {
             referenciaId: string;
             /**
              * @description Fotos del local en el orden de las diapositivas, sin repetir.
-             *     De 3 a 5 si es `CARRUSEL` y de 1 a 3 si es `HISTORIA`.
+             *     De 1 a 5 si es `CARRUSEL` y de 1 a 3 si es `HISTORIA`.
              */
             recursoIds: string[];
             /**
