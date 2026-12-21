@@ -659,8 +659,6 @@ export interface paths {
          * @description S09 la llama cada 3 s mientras la pieza está `GENERANDO`, y S09P cada 3 s mientras
          *     está `PUBLICANDO`. Cada `imagenUrl` es una URL firmada que caduca en 1 h.
          *     `tiempoRestanteSeg` solo aparece mientras se genera (D-19).
-         *
-         *     Pendiente de programar.
          */
         get: operations["obtenerPieza"];
         put?: never;
@@ -726,9 +724,8 @@ export interface paths {
          *     límite de 40 imágenes al día (D-32). Suma un cambio, pone la diapositiva en
          *     `GENERANDO` y encola un trabajo `IMAGEN_DIAPOSITIVA` con el comentario.
          *
-         *     Solo si la pieza está `LISTA`; si no, 409 `CONFLICTO`.
-         *
-         *     Pendiente de programar.
+         *     Solo si la pieza está `LISTA`; si no, 409 `CONFLICTO`. Mientras se rehace la imagen,
+         *     la pieza vuelve a `GENERANDO` y pasa a `LISTA` al terminar.
          */
         post: operations["regenerarDiapositiva"];
         delete?: never;
