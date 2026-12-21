@@ -43,7 +43,7 @@ model restaurante {
   horario                Json?
   google_maps_uri        String?
   datos_google_leidos_en DateTime?             @db.Timestamptz(6)
-  alta_estado            String                @default("CREADO") // CREADO · ANALIZANDO · PENDIENTE_CONFIRMAR · COMPLETADA
+  alta_estado            estado_alta           @default(CREADO)
   declara_gestor_en      DateTime              @db.Timestamptz(6)
   creado_en              DateTime              @default(now()) @db.Timestamptz(6)
   actualizado_en         DateTime              @updatedAt @db.Timestamptz(6)
@@ -54,6 +54,10 @@ model restaurante {
   recursos               recurso[]
   referencias            referencia_estetica[]
   piezas                 pieza[]
+  campanas               campana[]
+  cuenta_social          cuenta_social?
+  oauth_estados          oauth_estado[]
+  generaciones           trabajo_generacion[]
 }
 
 // La identidad del local (S04): cómo es y cómo habla. Una fila por local.
@@ -95,7 +99,7 @@ model analisis {
   id             String          @id @default(uuid()) @db.Uuid
   restaurante_id String          @db.Uuid
   restaurante    restaurante     @relation(fields: [restaurante_id], references: [id], onDelete: Cascade)
-  estado         String          @default("EN_COLA") // EN_COLA · EN_CURSO · COMPLETADO · PARCIAL · ERROR · CANCELADO
+  estado         estado_analisis @default(EN_COLA)
   trabajo_id     String?         @unique @db.Uuid // el trabajo ANALISIS que lo ejecuta
   iniciado_en    DateTime?       @db.Timestamptz(6)
   terminado_en   DateTime?       @db.Timestamptz(6)
@@ -109,16 +113,16 @@ model analisis {
 
 // Los 5 pasos de un análisis, con sus tiempos (para el tiempo restante, D-19)
 model paso_analisis {
-  id           String    @id @default(uuid()) @db.Uuid
-  analisis_id  String    @db.Uuid
-  analisis     analisis  @relation(fields: [analisis_id], references: [id], onDelete: Cascade)
+  id           String      @id @default(uuid()) @db.Uuid
+  analisis_id  String      @db.Uuid
+  analisis     analisis    @relation(fields: [analisis_id], references: [id], onDelete: Cascade)
   orden        Int // 1 a 5
   fuente       String // GOOGLE_MAPS · WEB · INSTAGRAM · COLORES · FICHA_IA
-  estado       String    @default("PENDIENTE") // PENDIENTE · EN_CURSO · HECHO · OMITIDO · ERROR
+  estado       estado_paso @default(PENDIENTE)
   detalle      String? // lo que ve el usuario, por ejemplo «312 reseñas en Google»
   datos        Json? // lo que saca el paso (reseñas, texto de la web...) para los pasos siguientes y la ficha
-  iniciado_en  DateTime? @db.Timestamptz(6)
-  terminado_en DateTime? @db.Timestamptz(6)
+  iniciado_en  DateTime?   @db.Timestamptz(6)
+  terminado_en DateTime?   @db.Timestamptz(6)
 
   @@unique([analisis_id, orden])
 }
@@ -126,46 +130,47 @@ model paso_analisis {
 // Cola de trabajos largos (D-28, D-36). La API inserta una fila y el worker
 // (rutas /trabajos) la ejecuta por fases. Lo reclama reclamar_trabajo(), en la migración.
 model trabajo {
-  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid // también al insertar a mano en SQL
+  id                  String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid // también al insertar a mano en SQL
   tipo                String // ANALISIS · PLAN_PIEZA · IMAGEN_DIAPOSITIVA · PUBLICAR_INSTAGRAM · RENOVAR_TOKENS_IG · PRUEBA
-  estado              String    @default("PENDIENTE") // PENDIENTE · EN_CURSO · HECHO · ERROR · CANCELADO
-  fase                Int       @default(0) // la siguiente fase que hay que ejecutar
-  datos               Json      @default("{}")
-  intentos            Int       @default(0) // fallos seguidos de la fase actual
-  ejecutar_despues_de DateTime  @default(now()) @db.Timestamptz(6)
-  bloqueado_en        DateTime? @db.Timestamptz(6) // cuándo lo reclamó el worker
-  idempotency_key     String?   @unique // evita encolar dos veces lo mismo
+  estado              estado_trabajo @default(PENDIENTE)
+  fase                Int            @default(0) // la siguiente fase que hay que ejecutar
+  datos               Json           @default("{}")
+  intentos            Int            @default(0) // fallos seguidos de la fase actual
+  ejecutar_despues_de DateTime       @default(now()) @db.Timestamptz(6)
+  bloqueado_en        DateTime?      @db.Timestamptz(6) // cuándo lo reclamó el worker
+  idempotency_key     String?        @unique // evita encolar dos veces lo mismo
   error               String?
-  creado_en           DateTime  @default(now()) @db.Timestamptz(6)
-  actualizado_en      DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+  creado_en           DateTime       @default(now()) @db.Timestamptz(6)
+  actualizado_en      DateTime       @default(now()) @updatedAt @db.Timestamptz(6)
 
   @@index([estado, ejecutar_despues_de])
 }
 
 // Propuesta de campaña del análisis, con las señales que la justifican y su confianza
 model oportunidad {
-  id               String      @id @default(uuid()) @db.Uuid
-  restaurante_id   String      @db.Uuid
-  restaurante      restaurante @relation(fields: [restaurante_id], references: [id], onDelete: Cascade)
-  analisis_id      String?     @db.Uuid
-  analisis         analisis?   @relation(fields: [analisis_id], references: [id], onDelete: SetNull)
+  id               String             @id @default(uuid()) @db.Uuid
+  restaurante_id   String             @db.Uuid
+  restaurante      restaurante        @relation(fields: [restaurante_id], references: [id], onDelete: Cascade)
+  analisis_id      String?            @db.Uuid
+  analisis         analisis?          @relation(fields: [analisis_id], references: [id], onDelete: SetNull)
   titulo           String
   categoria        String // PRODUCTO · EXPERIENCIA · NOVEDAD · PARTICIPACION · EVENTO · FIDELIZACION
   motivo           String
   confianza        String // OBSERVADO · ESTIMADO · HIPOTESIS
   senales          Json // [{texto, fuente, periodo?}], al menos una
-  falta_confirmar  String[]    @default([])
+  falta_confirmar  String[]           @default([])
   objetivo         String?
   periodo          String?
-  piezas_sugeridas Json        @default("[]") // [{formato CARRUSEL · HISTORIA, idea, tipo}]
-  estado           String      @default("NUEVA") // NUEVA · GUARDADA · DESCARTADA · CONVERTIDA
-  creado_en        DateTime    @default(now()) @db.Timestamptz(6)
-  actualizado_en   DateTime    @updatedAt @db.Timestamptz(6)
-  
+  piezas_sugeridas Json               @default("[]") // [{formato CARRUSEL · HISTORIA, idea, tipo}]
+  estado           estado_oportunidad @default(NUEVA)
+  creado_en        DateTime           @default(now()) @db.Timestamptz(6)
+  actualizado_en   DateTime           @updatedAt @db.Timestamptz(6)
+  campana          campana? // la campaña que se creó desde ella (entonces está CONVERTIDA)
+
   @@index([restaurante_id, estado])
 }
+
 // Una foto real del local, subida a Supabase Storage (S08).
-// Versión mínima para enlazar las piezas: SOCIETY-77 añade la subida firmada y el resto de datos.
 model recurso {
   id             String          @id @default(uuid()) @db.Uuid
   restaurante_id String          @db.Uuid
@@ -186,7 +191,6 @@ model recurso {
 }
 
 // Una imagen de inspiración (S07). Nunca se publica.
-// Versión mínima, como recurso: SOCIETY-77 la completa.
 model referencia_estetica {
   id             String       @id @default(uuid()) @db.Uuid
   restaurante_id String?      @db.Uuid // null: del catálogo del equipo, la ven todos
@@ -210,7 +214,12 @@ model pieza {
   condiciones           Json? // {precio, fechas, limites}: solo si el dueño las escribe
   referencia_id         String              @db.Uuid
   referencia            referencia_estetica @relation(fields: [referencia_id], references: [id])
-  estado                String              @default("BORRADOR") // BORRADOR · GENERANDO · LISTA · ERROR · PUBLICADA
+  estado                estado_pieza        @default(BORRADOR)
+  pie                   String? // texto de la publicación, lo propone PLAN_PIEZA. No se usa en historias
+  hashtags              String[]            @default([]) // de 0 a 5, con # delante. No se usan en historias
+  texto_alt             String? // descripción de la imagen para quien no la ve
+  campana_id            String?             @db.Uuid // la campaña a la que pertenece, si tiene
+  campana               campana?            @relation(fields: [campana_id], references: [id], onDelete: SetNull)
   trabajo_id            String?             @unique @db.Uuid // el trabajo PLAN_PIEZA que la genera
   derechos_aceptados_en DateTime            @db.Timestamptz(6) // casilla de derechos de S08
   creado_en             DateTime            @default(now()) @db.Timestamptz(6)
@@ -219,14 +228,16 @@ model pieza {
   diapositivas          diapositiva[]
 
   @@index([restaurante_id, estado])
+  @@index([campana_id])
 }
 
 // Una fila por llamada a una IA; sin el texto de las reseñas, que Google no deja guardar
 model trabajo_generacion {
-  id                 String   @id @default(uuid()) @db.Uuid
-  trabajo_id         String?  @db.Uuid // sin relación, como analisis.trabajo_id
-  restaurante_id     String   @db.Uuid
-  proveedor          String // GEMINI · HIGGSFIELD
+  id                 String      @id @default(uuid()) @db.Uuid
+  trabajo_id         String?     @db.Uuid // sin relación, como analisis.trabajo_id
+  restaurante_id     String      @db.Uuid
+  restaurante        restaurante @relation(fields: [restaurante_id], references: [id], onDelete: Cascade)
+  proveedor          String // GEMINI
   modelo             String
   proposito          String // FICHA_IA · PLAN_PIEZA · IMAGEN_DIAPOSITIVA
   prompt             String // instrucciones y resumen de la entrada
@@ -235,9 +246,9 @@ model trabajo_generacion {
   tokens_entrada     Int?
   tokens_salida      Int?
   request_id_remoto  String?
-  coste_estimado_usd Decimal? @db.Decimal(10, 4)
+  coste_estimado_usd Decimal?    @db.Decimal(10, 4)
   duracion_ms        Int?
-  creado_en          DateTime @default(now()) @db.Timestamptz(6)
+  creado_en          DateTime    @default(now()) @db.Timestamptz(6)
 
   @@index([restaurante_id, creado_en])
 }
@@ -255,14 +266,158 @@ model pieza_recurso {
 }
 
 // Una imagen de la pieza: una por foto. Se crean al generar y cuentan para el
-// límite de 40 al día (D-32). Los textos y la imagen los añaden SOCIETY-86 y 87.
+// límite de 40 al día (D-32). Los textos los pone PLAN_PIEZA (SOCIETY-86)
+// y la imagen IMAGEN_DIAPOSITIVA (SOCIETY-87).
 model diapositiva {
-  id                    String   @id @default(uuid()) @db.Uuid
-  pieza_id              String   @db.Uuid
-  pieza                 pieza    @relation(fields: [pieza_id], references: [id], onDelete: Cascade)
+  id                    String             @id @default(uuid()) @db.Uuid
+  pieza_id              String             @db.Uuid
+  pieza                 pieza              @relation(fields: [pieza_id], references: [id], onDelete: Cascade)
   orden                 Int // 1, 2, 3...
-  regeneraciones_usadas Int      @default(0) // como máximo 3 (D-17)
-  creado_en             DateTime @default(now()) @db.Timestamptz(6)
+  estado                estado_diapositiva @default(PENDIENTE)
+  funcion               String? // su papel en la pieza, por ejemplo Portada
+  texto                 String? // el texto que lleva la imagen
+  prompt_imagen         String? // lo que se le pide al modelo de imagen para esta foto
+  imagen_ruta           String? // la imagen terminada, dentro del bucket generadas
+  origen_imagen         String? // IA (Nano Banana 3) · PLANTILLA (la foto con el texto, D-35)
+  error                 String? // MODERACION · PROVEEDOR_NO_DISPONIBLE · INTERNO, solo en ERROR
+  regeneraciones_usadas Int                @default(0) // como máximo 3 (D-17)
+  creado_en             DateTime           @default(now()) @db.Timestamptz(6)
 
   @@unique([pieza_id, orden])
+}
+
+// Una campaña (S11, [P1] S12). Desde una oportunidad (origen OPORTUNIDAD) o a medida (MANUAL).
+// Agrupa las piezas que se crean para ella.
+model campana {
+  id               String         @id @default(uuid()) @db.Uuid
+  restaurante_id   String         @db.Uuid
+  restaurante      restaurante    @relation(fields: [restaurante_id], references: [id], onDelete: Cascade)
+  origen           String // OPORTUNIDAD · MANUAL
+  oportunidad_id   String?        @unique @db.Uuid // una oportunidad solo se convierte en una campaña
+  oportunidad      oportunidad?   @relation(fields: [oportunidad_id], references: [id], onDelete: SetNull)
+  nombre           String
+  objetivo         String?
+  estado           estado_campana @default(BORRADOR)
+  idea_sugerida    Json? // {formato, idea, tipo}: lo que S06 precarga
+  piezas_sugeridas Json           @default("[]")
+  producto         String? // [P1] solo en las campañas a medida
+  mensaje          String? // [P1] solo en las campañas a medida
+  fecha_inicio     DateTime?      @db.Date
+  fecha_fin        DateTime?      @db.Date
+  creado_en        DateTime       @default(now()) @db.Timestamptz(6)
+  actualizado_en   DateTime       @updatedAt @db.Timestamptz(6)
+  piezas           pieza[]
+
+  @@index([restaurante_id, creado_en])
+}
+
+// La cuenta de Instagram conectada del local (S13). Una por local.
+// El token va cifrado con AES-256-GCM (IG_TOKEN_KEY) y nunca sale de la API.
+model cuenta_social {
+  id             String               @id @default(uuid()) @db.Uuid
+  restaurante_id String               @unique @db.Uuid
+  restaurante    restaurante          @relation(fields: [restaurante_id], references: [id], onDelete: Cascade)
+  ig_user_id     String               @unique // el id de la cuenta en Instagram
+  usuario        String // el @ sin la arroba
+  tipo_cuenta    String // BUSINESS · CREATOR
+  token_cifrado  String
+  expira_en      DateTime             @db.Timestamptz(6) // el worker lo renueva antes (RENOVAR_TOKENS_IG)
+  estado         estado_cuenta_social @default(CONECTADA)
+  creado_en      DateTime             @default(now()) @db.Timestamptz(6)
+  actualizado_en DateTime             @updatedAt @db.Timestamptz(6)
+
+  @@index([estado, expira_en])
+}
+
+// Una conexión con Instagram en marcha (POST /instagram/conexiones).
+// El state viaja a Instagram y vuelve en el callback: así se sabe de quién es y que no es falso.
+model oauth_estado {
+  id             String      @id @default(uuid()) @db.Uuid
+  state          String      @unique // aleatorio, de un solo uso
+  restaurante_id String      @db.Uuid
+  restaurante    restaurante @relation(fields: [restaurante_id], references: [id], onDelete: Cascade)
+  cliente        String // ANDROID · WEB: decide a dónde vuelve el callback
+  retorno        String // S13 · S04 · S09P: la pantalla a la que se vuelve
+  pieza_id       String?     @db.Uuid // solo si retorno es S09P
+  expira_en      DateTime    @db.Timestamptz(6) // vale 10 minutos
+  usado_en       DateTime?   @db.Timestamptz(6)
+  creado_en      DateTime    @default(now()) @db.Timestamptz(6)
+
+  @@index([restaurante_id])
+}
+
+// ---------- Estados ----------
+// En Postgres son tipos ENUM: la base de datos no deja guardar un estado que no existe.
+
+// El alta del local (S02 a S04)
+enum estado_alta {
+  CREADO
+  ANALIZANDO
+  PENDIENTE_CONFIRMAR
+  COMPLETADA
+}
+
+enum estado_analisis {
+  EN_COLA
+  EN_CURSO
+  COMPLETADO
+  PARCIAL
+  ERROR
+  CANCELADO
+}
+
+enum estado_paso {
+  PENDIENTE
+  EN_CURSO
+  HECHO
+  OMITIDO
+  ERROR
+}
+
+enum estado_trabajo {
+  PENDIENTE
+  EN_CURSO
+  HECHO
+  ERROR
+  CANCELADO
+}
+
+enum estado_oportunidad {
+  NUEVA
+  GUARDADA
+  DESCARTADA
+  CONVERTIDA
+}
+
+// BORRADOR → GENERANDO → LISTA (o ERROR) → APROBADA → PUBLICANDO → PUBLICADA (o ERROR_PUBLICACION)
+enum estado_pieza {
+  BORRADOR
+  GENERANDO
+  LISTA
+  ERROR
+  APROBADA
+  PUBLICANDO
+  PUBLICADA
+  ERROR_PUBLICACION
+}
+
+// PENDIENTE → GENERANDO → GENERADA (o ERROR)
+enum estado_diapositiva {
+  PENDIENTE
+  GENERANDO
+  GENERADA
+  ERROR
+}
+
+// BORRADOR al crearla desde una oportunidad; [P1] PLANIFICANDO y LISTA con el plan de campaña
+enum estado_campana {
+  BORRADOR
+  PLANIFICANDO
+  LISTA
+}
+
+enum estado_cuenta_social {
+  CONECTADA
+  CADUCADA
+  REVOCADA
 }

@@ -7,3 +7,7 @@ src/generated/
 # Imágenes del catálogo: el seed las sube a Storage, no van en Git
 prisma/catalogo/*.jpg
 prisma/catalogo/*.png
+
+# Salida de npm run imagen:probar
+ia.jpg
+plantilla.jpg

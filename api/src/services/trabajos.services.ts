@@ -104,7 +104,7 @@ export async function ejecutarPendientes(): Promise<number> {
 // los pendientes cuya espera ya ha vencido (reintentos y fases con espera).
 export async function barrido() {
     const limite = new Date(Date.now() - MINUTOS_COLGADO * 60 * 1000);
-    const colgado = { estado: 'EN_CURSO', bloqueado_en: { lt: limite } };
+    const colgado = { estado: 'EN_CURSO' as const, bloqueado_en: { lt: limite } };
 
     // Colgados que ya agotaron los reintentos: se dan por perdidos
     const perdidos = await prisma.trabajo.updateMany({

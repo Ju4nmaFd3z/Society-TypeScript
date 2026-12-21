@@ -1,10 +1,10 @@
 import { prisma } from '../db/prisma.js';
-import type { Prisma } from '../generated/prisma/client.js';
+import type { Prisma, estado_analisis } from '../generated/prisma/client.js';
 import { ErrorApi } from '../utils/error-api.js';
 import { PASOS_ANALISIS } from '../trabajos/analisis.js';
 
 // Un análisis en estos estados todavía no ha terminado
-export const ESTADOS_EN_CURSO = ['EN_COLA', 'EN_CURSO'];
+export const ESTADOS_EN_CURSO: estado_analisis[] = ['EN_COLA', 'EN_CURSO'];
 
 // Para estimar el tiempo restante se miran los últimos 20 análisis terminados (D-19)
 const ANALISIS_PARA_MEDIANA = 20;
@@ -121,7 +121,7 @@ function pasoARespuesta(p: { orden: number; fuente: string; estado: string; deta
 // Convierte la fila de la base de datos (snake_case) en la respuesta del contrato (camelCase)
 async function aRespuesta(a: {
     id: string;
-    estado: string;
+    estado: estado_analisis;
     iniciado_en: Date | null;
     terminado_en: Date | null;
     pasos: { orden: number; fuente: string; estado: string; detalle: string | null }[];
