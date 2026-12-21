@@ -1,5 +1,5 @@
 import { ErrorApi } from '../utils/error-api.js';
-import type { Formato } from '../utils/plantilla.js';
+import type { Formato } from '../utils/recorte.js';
 import type { LlamadaGemini } from './gemini.services.js';
 
 // Cliente de Nano Banana 3 (Google AI Studio, D-38): le damos la foto real del
@@ -26,7 +26,7 @@ Write the post text exactly as given, without changing a letter, big and easy to
 No logos, watermarks or any other words.`;
 
 // Solo cuando también va la referencia
-const REGLA_REFERENCIA = 'The second image is only a style reference: copy its composition, colours, light and lettering, never its food or its place.';
+const REGLA_REFERENCIA = 'The second image is only a style reference: copy its composition, colours, light and lettering, never its food, its place, its words or its logos.';
 
 // Proporción que pedimos según el formato, para que sharp no corte el texto al recortar
 const PROPORCIONES: Record<Formato, string> = { CARRUSEL: '4:5', HISTORIA: '9:16' };
