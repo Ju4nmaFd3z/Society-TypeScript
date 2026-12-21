@@ -64,7 +64,10 @@ describe('BuscarComponent', () => {
     const texto: string = fixture.nativeElement.textContent;
     expect(texto).toContain('1 resultado en Google Maps');
     expect(texto).toContain('Bar El Boquerón Dorado');
-    expect(texto).toContain('★ 4.6 · 1280 reseñas');
+    const tarjeta = botonCon('Bar El Boquerón Dorado');
+    expect(tarjeta.querySelector('.nota')?.textContent).toContain('★ 4.6');
+    expect(tarjeta.textContent).toContain('1280 reseñas');
+    expect(tarjeta.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('sin resultados enseña «No encontramos tu local»', () => {
