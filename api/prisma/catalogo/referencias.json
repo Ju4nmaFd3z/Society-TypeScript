@@ -1,7 +1,16 @@
 [
-  { "archivo": "bodegon-luz-natural.png", "titulo": "Bodegón con luz natural", "etiquetas": ["luz natural", "madera"] },
-  { "archivo": "plato-cenital.png", "titulo": "Plato visto desde arriba", "etiquetas": ["cenital", "mesa"] },
-  { "archivo": "ambiente-del-local.png", "titulo": "Ambiente del local", "etiquetas": ["sala", "gente"] },
-  { "archivo": "fondo-de-color.png", "titulo": "Producto sobre fondo de color", "etiquetas": ["color", "minimalista"] },
-  { "archivo": "mesa-compartida.png", "titulo": "Mesa compartida", "etiquetas": ["varios platos", "manos"] }
+  { "archivo": "frase-fondo-negro.png", "titulo": "Frase sobre fondo negro", "etiquetas": ["fondo negro", "flash", "frase corta"] },
+  { "archivo": "carrusel-nocturno-portada.png", "titulo": "Carrusel de noche con flash", "etiquetas": ["carrusel", "flash", "frase corta"] },
+  { "archivo": "titular-revista.png", "titulo": "Titular de revista", "etiquetas": ["serif cursiva", "luz de tarde", "terraza"] },
+  { "archivo": "noche-con-amigos.png", "titulo": "Noche con amigos", "etiquetas": ["caligrafía", "noche", "brindis"] },
+  { "archivo": "titular-gigante.png", "titulo": "Titular gigante", "etiquetas": ["letra gruesa", "vista cenital", "brindis"] },
+  { "archivo": "texto-en-circulo.png", "titulo": "Texto en círculo", "etiquetas": ["texto curvo", "color de marca", "bocado"] },
+  { "archivo": "copa-texto-en-circulo.png", "titulo": "Copa con texto en círculo", "etiquetas": ["texto curvo", "cóctel", "luz cálida"] },
+  { "archivo": "ingredientes-senalados.png", "titulo": "Ingredientes señalados", "etiquetas": ["escrito a mano", "flechas", "hamburguesa"] },
+  { "archivo": "rotulo-a-pincel.png", "titulo": "Rótulo a pincel", "etiquetas": ["escrito a mano", "pincel", "cóctel"] },
+  { "archivo": "frase-a-mano.png", "titulo": "Frase a mano sobre la mesa", "etiquetas": ["escrito a mano", "aperitivo", "luz cálida"] },
+  { "archivo": "chat-mensajes.png", "titulo": "Conversación de chat", "etiquetas": ["mensajes", "flash", "persona comiendo"] },
+  { "archivo": "collage-pop.png", "titulo": "Collage pop", "etiquetas": ["ojo de pez", "pegatinas", "amarillo"] },
+  { "archivo": "texto-repetido-de-fondo.png", "titulo": "Texto repetido de fondo", "etiquetas": ["fondo de color", "texto repetido", "novedad"] },
+  { "archivo": "fondo-de-color-con-manos.png", "titulo": "Fondo de color con manos", "etiquetas": ["fondo de color", "manos", "etiqueta"] }
 ]
