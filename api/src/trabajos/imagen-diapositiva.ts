@@ -22,10 +22,11 @@ async function cerrarPiezaSiEstaLista(piezaId: string) {
           )`;
 }
 
-// Trabajo IMAGEN_DIAPOSITIVA: datos = {diapositivaId}. Una sola fase:
+// Trabajo IMAGEN_DIAPOSITIVA: datos = {diapositivaId, comentario?}. Una sola fase:
 // imagen con Nano Banana 3 o, si falla, la plantilla con la foto real (D-35).
 export async function imagenDiapositiva(t: trabajo): Promise<ResultadoFase> {
-    const { diapositivaId } = t.datos as { diapositivaId: string };
+    // comentario solo viene cuando el dueño pide un cambio desde S09
+    const { diapositivaId, comentario } = t.datos as { diapositivaId: string; comentario?: string };
 
     const diapositiva = await prisma.diapositiva.findUnique({
         where: { id: diapositivaId },
@@ -61,6 +62,10 @@ export async function imagenDiapositiva(t: trabajo): Promise<ResultadoFase> {
     await prisma.diapositiva.update({ where: { id: diapositivaId }, data: { estado: 'GENERANDO' } });
 
     const ultimoIntento = t.intentos >= MAX_REINTENTOS;
+    // Si es un cambio pedido desde S09, el comentario va detrás del prompt del plan
+    const prompt = diapositiva.prompt_imagen && comentario
+        ? `${diapositiva.prompt_imagen}\nChange requested by the owner: ${comentario}`
+        : diapositiva.prompt_imagen;
     const llamadas: LlamadaGemini[] = [];
     let origen: 'IA' | 'PLANTILLA' = 'PLANTILLA';
 
@@ -75,9 +80,9 @@ export async function imagenDiapositiva(t: trabajo): Promise<ResultadoFase> {
         // Primero con la IA. Si falla, se reintenta la fase y, en el último intento
         // o si la imagen no cumple las normas, se usa la foto real (plantilla)
         let base = original;
-        if (imagenConfigurada() && diapositiva.prompt_imagen) {
+        if (imagenConfigurada() && prompt) {
             try {
-                base = await generarImagen(diapositiva.prompt_imagen, original, foto.mime, llamadas);
+                base = await generarImagen(prompt, original, foto.mime, llamadas);
                 origen = 'IA';
             } catch (e) {
                 const esModeracion = e instanceof ErrorApi && e.code === 'MODERACION';
@@ -113,7 +118,7 @@ export async function imagenDiapositiva(t: trabajo): Promise<ResultadoFase> {
                 proveedor: 'GEMINI',
                 modelo: l.modelo,
                 proposito: 'IMAGEN_DIAPOSITIVA',
-                prompt: diapositiva.prompt_imagen ?? '',
+                prompt: prompt ?? '',
                 valida: l.valida,
                 error: l.error,
                 duracion_ms: l.duracionMs,
