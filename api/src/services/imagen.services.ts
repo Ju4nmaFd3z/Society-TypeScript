@@ -121,11 +121,13 @@ async function pedirImagen(
     }
 
     if (!respuesta.ok) {
-        console.error('Nano Banana 3 respondió', respuesta.status, await respuesta.text());
+        // El motivo de Google va en el mensaje para que quede guardado en trabajo_generacion
+        const motivoGoogle = await respuesta.text();
+        console.error('Nano Banana 3 respondió', respuesta.status, motivoGoogle);
         if (respuesta.status === 429) {
-            throw new ErrorApi(429, 'LIMITE_ALCANZADO', 'Nano Banana 3 ha alcanzado su límite de uso', true);
+            throw new ErrorApi(429, 'LIMITE_ALCANZADO', `Nano Banana 3 ha alcanzado su límite de uso: ${motivoGoogle}`, true);
         }
-        throw new ErrorApi(503, 'PROVEEDOR_NO_DISPONIBLE', `Nano Banana 3 respondió ${respuesta.status}`, respuesta.status >= 500);
+        throw new ErrorApi(503, 'PROVEEDOR_NO_DISPONIBLE', `Nano Banana 3 respondió ${respuesta.status}: ${motivoGoogle}`, respuesta.status >= 500);
     }
 
     const datos = await respuesta.json() as RespuestaGoogle;
