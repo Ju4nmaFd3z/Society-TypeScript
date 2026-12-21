@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { SesionService } from '../../core/sesion/sesion.service';
-import { Ficha } from './ficha-simulada.service';
+import { Ficha } from '../../core/api/ficha.api';
 import { FichaComponent } from './ficha.component';
 
 function datos(cambios: Partial<Ficha> = {}) {
@@ -14,7 +14,7 @@ function datos(cambios: Partial<Ficha> = {}) {
     fraseEjemplo: '¿Te pongo una ración?',
     colores: [{ nombre: 'Dorado rótulo', hex: '#E3A72F', origen: 'GOOGLE', editado: false }],
     tipografias: [{ rol: 'TITULOS', familia: 'Playfair Display', coincidencia: 0.82, origen: 'WEB' }],
-    canales: [{ tipo: 'WEB', valor: 'https://boqueron-dorado.es' }],
+    canales: [{ tipo: 'WEB', origen: 'GOOGLE', valor: 'https://boqueron-dorado.es' }],
     origenPorCampo: {
       nombre: 'GOOGLE',
       descripcionCorta: 'IA',
@@ -26,9 +26,10 @@ function datos(cambios: Partial<Ficha> = {}) {
     },
     version: 1,
     origenAlta: 'GOOGLE',
+    altaEstado: 'PENDIENTE_CONFIRMAR',
     ...cambios,
   };
-  return { ficha, resumenGoogle: { valoracion: 4.6, numResenas: 1280 }, instagram: { conectado: false } };
+  return ficha;
 }
 
 describe('FichaComponent', () => {
@@ -43,12 +44,20 @@ describe('FichaComponent', () => {
     fixture.detectChanges();
   });
 
-  // forkJoin pide la ficha, el resumen de Google y el estado de Instagram
+  const base = '/api/v1/restaurantes';
+  const fichaUrl = base + '/local/ficha';
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
   function responder(cambios: Partial<Ficha> = {}): void {
-    TestBed.inject(HttpTestingController)
-      .match('/datos/ficha.json')
-      .forEach((peticion) => peticion.flush(datos(cambios)));
-    tick(500);
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(base + '/mio').flush({ restaurante: { id: 'local' } });
+    tick();
+    http.expectOne(fichaUrl).flush(datos(cambios));
+    http.expectOne(base + '/local/resumen-google').flush(
+      cambios.origenAlta === 'MANUAL' ? { disponible: false } : { disponible: true, valoracion: 4.6, numResenas: 1280 },
+    );
+    tick();
     fixture.detectChanges();
   }
 
@@ -90,7 +99,10 @@ describe('FichaComponent', () => {
     campo.value = '  Bar El Boquerón  ';
     campo.dispatchEvent(new Event('input'));
     boton('Guardar').click();
-    tick(500);
+    const edicion = TestBed.inject(HttpTestingController).expectOne({ method: 'PATCH', url: fichaUrl });
+    expect(edicion.request.body).toEqual({ version: 1, nombre: 'Bar El Boquerón' });
+    edicion.flush(datos({ version: 2, nombre: 'Bar El Boquerón', origenPorCampo: { nombre: 'USUARIO' } }));
+    tick();
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
@@ -98,7 +110,10 @@ describe('FichaComponent', () => {
     expect(texto()).toContain('Tú');
 
     boton('Todo correcto, seguir').click();
-    tick(500);
+    const confirmar = TestBed.inject(HttpTestingController).expectOne({ method: 'PATCH', url: fichaUrl });
+    expect(confirmar.request.body).toEqual({ version: 2, confirmada: true });
+    confirmar.flush(datos({ version: 3, altaEstado: 'COMPLETADA' }));
+    tick();
     expect(sesion.altaCompletada()).toBeTrue();
     expect(navegar).toHaveBeenCalledWith('/resumen', { replaceUrl: true });
   }));
@@ -135,8 +150,7 @@ describe('FichaComponent', () => {
   }));
 
   it('si la carga falla enseña el error con «Reintentar»', fakeAsync(() => {
-    // Con el primer fallo forkJoin cancela las otras dos peticiones
-    TestBed.inject(HttpTestingController).match('/datos/ficha.json')[0].flush(null, { status: 500, statusText: 'Error' });
+    TestBed.inject(HttpTestingController).expectOne(base + '/mio').flush(null, { status: 500, statusText: 'Error' });
     tick(500);
     fixture.detectChanges();
     expect(texto()).toContain('Reintentar');

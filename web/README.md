@@ -29,22 +29,23 @@ El resultado se genera en `web/dist/web/browser`.
 
 ## Estilos
 
-El panel usa Tailwind CSS con el tema «papel y cristal» de Figma.
+El panel usa Tailwind CSS y sigue el diseño de Society para Android. El fondo es grafito, las acciones principales son azules y el amarillo se reserva para destacar el registro, la valoración y el paso actual.
 
-- El tema (colores, tipografías, radios y sombras) está en `src/styles.css`, dentro de `@theme`.
-- Clases del sistema de diseño: `.cristal-claro`, `.cristal-estandar`, `.cristal-denso`, `.pared`, `.item-navegacion`, `.boton-primario`, `.boton-secundario`, `.chip-activo`, `.chip` y `.campo-texto`. Los componentes de `shared/ui` las usan; en las páginas conviene usar el componente y no la clase suelta.
+- El tema está en `src/styles.css`. Los componentes de `shared/ui` mantienen sus nombres por compatibilidad y muestran superficies opacas.
+- Las escenas de `public/escenas` son ilustraciones de interfaz. Las fotos reales de cada local siguen llegando desde la API.
+- En escritorio, la navegación está a la izquierda. Hasta 900 px se coloca sobre el contenido y se reparte en dos filas en pantallas estrechas.
 - Las fuentes Nunito y DynaPuff se instalan con npm (`@fontsource-variable`), sin servicios externos.
 
 
 ## Componentes reutilizables
 
-Están en `src/app/shared/ui`, uno por carpeta: botón (`app-boton`, primario y secundario), campo de cristal con etiqueta, casilla, chip, etiquetas de origen, confianza y estado, tarjeta de cristal y los estados cargando, vacío y error (con «Reintentar»). Reciben sus datos con `@Input` y avisan con `@Output`. El campo y la casilla reciben su `FormControl` en la entrada `control`.
+Están en `src/app/shared/ui`, uno por carpeta: botón (`app-boton`, primario y secundario), campo con etiqueta, casilla, chip, etiquetas de origen, confianza y estado, tarjeta y los estados cargando, vacío y error (con «Reintentar»). Reciben sus datos con `@Input` y avisan con `@Output`. El campo y la casilla reciben su `FormControl` en la entrada `control`.
 
 La página `/catalogo` los muestra todos. Es pública y solo sirve para desarrollo y revisión. Los valores salen de `docs/diseno/sistema-de-diseno.md` del repositorio Society.
 
 ## Rutas y sesión
 
-Las rutas están en `src/app/app.routes.ts` y todas son lazy. Salvo `/acceso`, las vistas son páginas vacías hasta su sprint.
+Las rutas están en `src/app/app.routes.ts` y todas son lazy. Las rutas que usan `paginaVacia` muestran una portada provisional.
 
 | Rutas | Quién entra |
 | --- | --- |

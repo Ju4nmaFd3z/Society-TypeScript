@@ -1,0 +1,39 @@
+:host { display: block; container-type: inline-size; }
+.resumen { display: grid; gap: 28px; }
+.linea { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; gap: 10px; margin-bottom: 7px; }
+.linea h1 { font: 950 32px/1.1 'Nunito Variable', sans-serif; }
+.linea p { margin: 0; }
+.atajos { display: grid; width: 100%; gap: 16px; grid-template-columns: 2.25fr 1fr 1fr; }
+.atajos a { display: flex; flex-direction: column; position: relative; border-radius: 24px; padding: clamp(15px,2.1cqw,28px); overflow: hidden; color: #141413; isolation: isolate; }
+.atajos a:hover { outline: 3px solid #badbff; outline-offset: 2px; }
+.atajos strong { font-weight: 950; font-size: clamp(18px,2.35cqw,30px); line-height: 1.02; letter-spacing: -.05em; }
+.atajos img { position: absolute; width: 76%; height: 64%; right: 4%; bottom: 1%; z-index: -1; object-fit: contain; }
+.atajos svg { position: absolute; top: 24px; right: 20px; }
+.crear { aspect-ratio: 16/9; background: #d3e8ff; }
+.crear strong { font-size: clamp(26px,3.6cqw,46px); }
+.crear span { font-size: clamp(13px,1.45cqw,17px); margin-top: 6px; font-weight: 750; }
+.crear img { inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.crear .mas { position: absolute; inset: auto auto 22px 24px; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: #151515; color: white; }
+.crear .mas svg { position: static; width: 24px; height: 24px; }
+.archivo { background: #d3e8ff; }
+.ideas { background: #faf8f2; }
+.bloque h2 { font: 950 25px/1.15 'Nunito Variable', sans-serif; margin-bottom: 14px; }
+.bloque h3 { font-size: 19px; font-weight: 900; letter-spacing: -.03em; }
+.categoria { color: #151515; font-size: 13px; font-weight: 850; border-radius: 30px; background: #badbff; padding: 6px 12px; }
+.bloque .galeria { grid-template-columns: repeat(auto-fill,minmax(min(100%,200px),1fr)); gap: 16px; }
+.galeria img { aspect-ratio: 4/3; }
+@container (max-width: 795px) {
+ .atajos { grid-template-columns: 1fr 1fr; }
+ .atajos .crear { grid-column: 1/-1; }
+ .crear strong { font-size: 6.5cqw; }
+ .archivo, .ideas { min-height: clamp(180px,30vw,250px); }
+}
+@container (max-width: 560px) {
+ .atajos { gap: 10px; }
+ .atajos a { border-radius: 18px; padding: 14px; }
+ .atajos strong { font-size: 5cqw; }
+ .crear strong { font-size: 7cqw; }
+ .crear .mas { width: 42px; height: 42px; bottom: 12px; left: 12px; }
+ .archivo svg, .ideas svg { right: 11px; top: 12px; width: 18px; }
+ .bloque .galeria { grid-template-columns: 1fr 1fr; }
+}

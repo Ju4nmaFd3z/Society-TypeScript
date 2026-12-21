@@ -1,10 +1,10 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 
-// Chip del sistema de diseño: activo (azul) o neutro (cristal)
+// Chip del sistema de diseño: activo (celeste) o neutro (grafito)
 @Component({
   selector: 'app-chip',
   template: `
-    <button type="button" [class]="activo ? 'chip-activo' : 'chip cristal-claro'" (click)="pulsado.emit()">
+    <button type="button" [attr.aria-pressed]="activo" [class]="activo ? 'chip-activo' : 'chip cristal-claro'" (click)="pulsado.emit()">
       <ng-content></ng-content>
     </button>
   `,

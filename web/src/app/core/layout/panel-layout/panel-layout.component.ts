@@ -6,12 +6,13 @@ import { SesionService } from '../../sesion/sesion.service';
 import { NAVEGACION_PANEL } from '../navegacion-panel';
 
 /**
- * Marco del panel web: cabecera, barra lateral y área de contenido.
+ * Marco del panel web: navegación, cuenta y área de contenido.
  * Las páginas se pintan en el `router-outlet` del área de contenido.
  */
 @Component({
   selector: 'app-panel-layout',
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  styleUrl: './panel-layout.component.css',
   templateUrl: './panel-layout.component.html',
 })
 export class PanelLayoutComponent {

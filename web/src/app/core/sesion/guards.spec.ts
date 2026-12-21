@@ -37,7 +37,7 @@ describe('guards con la sesión real', () => {
       providers: [
         provideHttpClient(withInterceptors([errorInterceptor, authInterceptor])),
         provideHttpClientTesting(),
-        provideRouter([]),
+        provideRouter([{ path: 'acceso', children: [] }]),
       ],
     });
     servidor = TestBed.inject(HttpTestingController);

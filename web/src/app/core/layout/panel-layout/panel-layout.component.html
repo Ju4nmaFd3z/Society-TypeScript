@@ -1,33 +1,21 @@
-<div class="grid h-screen grid-cols-[16rem_1fr] grid-rows-[auto_1fr] gap-espacio-16 bg-carbon p-espacio-16">
-  <!-- Cabecera y barra lateral flotan sobre el carbón con la pared de fondo; *:relative deja el contenido por encima del velo -->
-  <header class="pared col-span-2 flex items-center gap-espacio-16 overflow-hidden rounded-barra-de-pestanas py-espacio-10 pr-espacio-10 pl-espacio-16 *:relative">
-    <a routerLink="/resumen" class="w-[13rem] shrink-0 font-display text-titulo-pantalla-24 text-azul-society">Society</a>
-
-    <div class="flex min-w-0 flex-col">
-      <span class="truncate text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">{{ nombreLocal() ?? 'Sin dar de alta' }}</span>
-      <span class="truncate font-display text-titulo-cifra-22 text-tinta">{{ titulo() }}</span>
-    </div>
-
-    <div class="ml-auto flex items-center gap-espacio-10">
-      <a routerLink="/perfil" class="flex items-center gap-espacio-10 rounded-boton py-espacio-6 pr-espacio-6 pl-espacio-12 hover:bg-blanco/60" aria-label="Perfil">
-        <span class="hidden text-cuerpo-secundario-12-5 text-texto-secundario xl:inline">{{ cuenta }}</span>
-        <span class="flex size-10 items-center justify-center rounded-full bg-azul text-cuerpo-destacado-15 text-blanco" aria-hidden="true">
-          {{ inicialCuenta }}
-        </span>
+<header class="cabecera">
+  <a routerLink="/resumen" class="marca-society">society</a>
+  <nav aria-label="Navegación del panel">
+    @for (elemento of navegacion; track elemento.ruta) {
+      <a [routerLink]="elemento.ruta" routerLinkActive="activo" ariaCurrentWhenActive="page">
+        <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="elemento.icono"/></svg>
+        {{ elemento.etiqueta }}
       </a>
-    </div>
-  </header>
-
-  <aside class="pared overflow-y-auto rounded-tarjeta-destacada p-espacio-12 *:relative">
-    <nav aria-label="Navegación del panel" class="flex flex-col gap-espacio-6">
-      @for (elemento of navegacion; track elemento.ruta) {
-        <a class="item-navegacion" [routerLink]="elemento.ruta" routerLinkActive="activo">{{ elemento.etiqueta }}</a>
-      }
-    </nav>
-  </aside>
-
-  <!-- Área de contenido en carbón -->
-  <main class="carbon min-h-0 overflow-y-auto lg:px-espacio-16">
-    <router-outlet />
-  </main>
-</div>
+    }
+  </nav>
+  <a routerLink="/perfil" class="cuenta" aria-label="Perfil" routerLinkActive="activo" ariaCurrentWhenActive="page">
+    <span>
+      <strong class="truncate">{{ nombreLocal() ?? 'Mi cuenta' }}</strong>
+      <small class="truncate">{{ cuenta }}</small>
+    </span>
+    <b aria-hidden="true">{{ inicialCuenta || 'S' }}</b>
+  </a>
+</header>
+<main [attr.aria-label]="titulo()">
+  <router-outlet />
+</main>

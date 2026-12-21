@@ -1,8 +1,11 @@
 <section class="pagina">
-  <header>
+  <div class="pasos-creacion">
     <a routerLink="/crear/estetica" class="text-cuerpo-secundario-12-5 font-bold text-azul underline">← Volver a Estética</a>
-    <p class="mt-espacio-8 text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">Idea · Estética · Local</p>
-    <h1 class="mt-espacio-8 font-display text-titulo-pantalla-24 text-tinta">Fotos de tu local</h1>
+    <ol aria-label="Pasos para crear contenido"><li class="hecho">Idea</li><li class="hecho">Estética</li><li aria-current="step">Fotos</li></ol>
+  </div>
+  <header class="portada fotografa">
+    <img src="escenas/fotografa.webp" alt="">
+    <h1>Fotos de tu local</h1>
   </header>
 
   <app-tarjeta-cristal>
@@ -37,8 +40,8 @@
     @if (fotos.length > 0) {
       <ul class="mt-espacio-10 grid grid-cols-3 gap-espacio-8 sm:grid-cols-5">
         @for (foto of fotos; track foto) {
-          <li class="flex flex-col gap-espacio-6 text-cuerpo-pequeno-11-5">
-            <img [src]="foto.vistaPrevia" alt="" class="aspect-[4/5] w-full rounded-chip object-cover" [class.opacity-50]="!foto.recursoId" />
+          <li class="relative flex flex-col gap-espacio-6 text-cuerpo-pequeno-11-5">
+            <img [src]="foto.vistaPrevia" alt="" class="aspect-[4/5] w-full rounded-chip border-2 border-papel object-cover" [class.opacity-50]="!foto.recursoId" />
             @if (foto.error) {
               <span class="text-alerta">{{ foto.error }}</span>
             } @else if (!foto.recursoId) {
@@ -46,7 +49,14 @@
             } @else if (foto.pixelada) {
               <span class="text-texto-secundario">Saldrá pixelada</span>
             }
-            <button type="button" class="text-left font-bold text-azul underline" (click)="quitar(foto)">Quitar</button>
+            <button
+              type="button"
+              class="absolute top-1 right-1 grid size-9 place-items-center rounded-full bg-carbon text-white"
+              [attr.aria-label]="'Quitar foto ' + ($index + 1)"
+              (click)="quitar(foto)"
+            >
+              <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+            </button>
           </li>
         }
       </ul>
@@ -62,12 +72,15 @@
           <li>
             <button
               type="button"
-              class="block w-full"
+              class="relative block w-full rounded-chip disabled:opacity-100"
               [attr.aria-label]="'Usar la foto ' + ($index + 1)"
               [disabled]="estaElegida(recurso)"
               (click)="elegirSubida(recurso)"
             >
-              <img [src]="recurso.url" alt="" loading="lazy" class="aspect-[4/5] w-full rounded-chip object-cover" [class.opacity-40]="estaElegida(recurso)" />
+              <img [src]="recurso.url" alt="" loading="lazy" class="aspect-[4/5] w-full rounded-chip object-cover" />
+              @if (estaElegida(recurso)) {
+                <span aria-hidden="true" class="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-azul text-white ring-2 ring-papel">✓</span>
+              }
             </button>
           </li>
         }

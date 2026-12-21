@@ -1,39 +1,39 @@
-<section class="mx-auto flex w-full max-w-4xl flex-col gap-espacio-16">
-  <header>
-    <p class="text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">
-      Idea · Estética · Local
-    </p>
-    <h1 class="mt-espacio-8 font-display text-titulo-pantalla-24 text-tinta">
-      Crear contenido
-    </h1>
+<section class="mx-auto flex w-full max-w-6xl flex-col gap-espacio-16">
+  <div class="pasos-creacion">
+    <ol aria-label="Pasos para crear contenido"><li aria-current="step">Idea</li><li>Estética</li><li>Fotos</li></ol>
+  </div>
+  <header class="portada claqueta">
+    <img src="escenas/claqueta.webp" alt="">
+    <h1>¿Qué vas a crear?</h1>
   </header>
 
   <form
-    class="grid gap-espacio-14 md:grid-cols-2"
+    class="grid gap-espacio-16 md:grid-cols-2"
     [formGroup]="formulario"
     (ngSubmit)="continuar()"
     novalidate
   >
     <fieldset>
       <legend class="mb-espacio-6 font-bold text-tinta">Formato</legend>
-      <div class="flex flex-wrap gap-espacio-8">
+      <div class="formatos">
         @for (formato of formatos; track formato.valor) {
-          <label class="chip cristal-claro inline-flex items-center gap-espacio-6">
+          <label>
             <input type="radio" formControlName="formato" [value]="formato.valor" />
-            {{ formato.etiqueta }}
+            <img [src]="formato.valor === 'CARRUSEL' ? 'escenas/boquerones.jpg' : 'escenas/terraza.jpg'" alt="">
+            <strong>{{ formato.etiqueta }}</strong>
           </label>
         }
       </div>
     </fieldset>
 
     <div class="md:row-span-2">
-      <label for="crear-idea" class="mb-espacio-6 block font-bold text-tinta">Tu idea</label>
+      <label for="crear-idea" class="mb-espacio-6 block font-bold text-tinta">¿Qué quieres contar?</label>
       <textarea
         id="crear-idea"
         class="campo-texto min-h-24"
         formControlName="idea"
         aria-describedby="crear-idea-ayuda"
-        rows="4"
+        rows="8"
       ></textarea>
       <p id="crear-idea-ayuda" class="mt-espacio-6 text-cuerpo-pequeno-11-5 text-texto-secundario">
         Entre 10 y 300 caracteres.
@@ -76,7 +76,7 @@
     }
 
     <div class="acciones">
-      <app-boton tipo="submit">Siguiente: estética</app-boton>
+      <app-boton tipo="submit">Siguiente · Estética</app-boton>
     </div>
   </form>
 </section>

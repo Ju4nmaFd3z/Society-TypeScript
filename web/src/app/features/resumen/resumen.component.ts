@@ -37,6 +37,7 @@ function cargarSeccion<T>(peticion: Observable<T>): Promise<T | null> {
     EtiquetaConfianzaComponent,
     TarjetaCristalComponent,
   ],
+  styleUrl: './resumen.component.css',
   templateUrl: './resumen.component.html',
 })
 export class ResumenComponent implements OnInit {

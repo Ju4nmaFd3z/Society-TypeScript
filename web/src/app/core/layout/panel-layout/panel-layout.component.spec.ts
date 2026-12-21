@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -10,7 +12,7 @@ describe('PanelLayoutComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [PanelLayoutComponent],
-      providers: [provideRouter([])]
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     })
     .compileComponents();
 
@@ -19,7 +21,14 @@ describe('PanelLayoutComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
+  it('da acceso a las seis secciones y al perfil desde la cuenta', () => {
+    const panel: HTMLElement = fixture.nativeElement;
+    const rutas = Array.from(panel.querySelectorAll('nav a'), (enlace) => enlace.getAttribute('href'));
+    expect(rutas).toEqual(['/resumen', '/calendario', '/crear', '/contenido', '/oportunidades', '/ficha']);
+    expect(panel.querySelector('a[aria-label="Perfil"]')?.getAttribute('href')).toBe('/perfil');
+  });
+
+  it('muestra el panel', () => {
     expect(component).toBeTruthy();
   });
 });

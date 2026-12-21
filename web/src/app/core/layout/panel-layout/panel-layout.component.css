@@ -1,0 +1,79 @@
+:host {
+  --margen: clamp(24px, 3vw, 46px);
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--margen);
+  max-width: 1500px;
+  margin: auto;
+  padding: 32px var(--margen);
+}
+.cabecera {
+  position: sticky;
+  top: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: calc(100dvh - 64px);
+}
+.marca-society { align-self: flex-start; margin-left: 14px; }
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px;
+  background: var(--color-papel);
+  border-radius: 34px;
+  color: var(--color-carbon);
+}
+nav a {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border-radius: 32px;
+  font-size: 16px;
+  font-weight: 850;
+  line-height: 1.15;
+  padding: 16px 18px;
+}
+nav a:hover { background: #e7e5df; }
+nav a.activo { background: var(--color-carbon); color: white; }
+nav a:focus-visible { outline-color: var(--color-azul); outline-offset: 0; }
+.cuenta { margin-top: auto; display: flex; gap: 12px; align-items: center; }
+.cuenta span { min-width: 0; }
+.cuenta strong, .cuenta small { display: block; }
+.cuenta strong { font-weight: 900; }
+.cuenta small { color: var(--color-texto-secundario); }
+.cuenta b {
+  order: -1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--color-cielo);
+  color: var(--color-carbon);
+  font-weight: 900;
+}
+.cuenta:is(.activo,:hover) b { outline: 2px solid white; outline-offset: 3px; }
+@media (max-height: 590px) {
+  .cabecera { position: static; }
+}
+@media (max-width: 1100px) {
+  :host { grid-template-columns: 188px minmax(0, 1fr); gap: 24px; padding-inline: 24px; }
+  nav a { padding-inline: 12px; font-size: 15px; gap: 10px; }
+}
+@media (max-width: 900px) {
+  :host { display: block; padding: 20px 18px 42px; }
+  .cabecera { position: static; display: grid; grid-template-columns: 1fr auto; min-height: 0; gap: 16px; margin-bottom: 20px; }
+  .marca-society { margin: 0; align-self: center; font-size: 30px; }
+  .cuenta span { display: none; }
+  nav { grid-row: 2; grid-column: 1/-1; flex-direction: row; padding: 5px; }
+  nav a { flex: 1 0 auto; justify-content: center; flex-direction: column; min-width: 70px; padding: 8px; gap: 4px; font-size: 12px; }
+}
+@media (max-width: 580px) {
+  nav { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 2px; border-radius: 27px; }
+  nav a { min-width: 0; padding: 7px 2px; font-size: clamp(11px,3vw,13px); }
+  nav .icono { width: 19px; height: 19px; }
+}

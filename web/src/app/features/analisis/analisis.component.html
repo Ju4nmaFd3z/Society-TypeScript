@@ -1,7 +1,8 @@
-<section class="mx-auto flex w-full max-w-2xl flex-col gap-espacio-16">
-  <header>
+<section class="mx-auto flex w-full max-w-4xl flex-col gap-espacio-16">
+  <header class="portada recuento">
+    <img src="escenas/recuento.webp" alt="">
     <p class="text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">Tu ficha · Paso 3 de 6</p>
-    <h1 class="mt-espacio-6 font-display text-titulo-pantalla-24 text-tinta">Estudiando tu local</h1>
+    <h1>Analizando tu local</h1>
   </header>
 
   @if (store.hayError()) {
@@ -23,8 +24,9 @@
           <p class="text-cuerpo-destacado-13 text-tinta">{{ store.pasosTerminados() }} de {{ store.totalPasos() }}</p>
           <p class="text-cuerpo-secundario-12-5 text-texto-secundario">{{ store.textoTiempo() }}</p>
         </div>
-        <div class="h-2 w-full rounded-chip bg-tinta/10">
-          <div class="h-2 rounded-chip bg-amarillo transition-all" [style.width.%]="porcentaje()"></div>
+        <div class="h-2 w-full rounded-chip bg-tinta/10" role="progressbar"
+          aria-label="Análisis del local" [attr.aria-valuenow]="porcentaje()">
+          <div class="h-2 rounded-chip bg-cielo transition-all" [style.width.%]="porcentaje()"></div>
         </div>
         <p class="text-cuerpo-secundario-12-5 text-texto-secundario">No salgas de la aplicación mientras tanto.</p>
       </div>
@@ -32,7 +34,7 @@
 
     <ul class="cristal-estandar rounded-tarjeta-y-campo flex flex-col gap-espacio-12 p-espacio-16">
       @for (paso of pasosAMostrar(); track paso.orden) {
-        <li class="flex items-start gap-espacio-10">
+        <li class="paso-analisis" [attr.data-estado]="paso.estado">
           <span class="mt-0.5 w-4 text-center text-cuerpo-destacado-13 text-tinta" aria-hidden="true">
             @switch (paso.estado) {
               @case ('HECHO') { ✓ }
@@ -48,6 +50,15 @@
               <p class="text-cuerpo-secundario-12-5 text-texto-secundario">{{ paso.detalle }}</p>
             }
           </div>
+          <strong>
+            @switch (paso.estado) {
+              @case ('HECHO') { Hecho }
+              @case ('OMITIDO') { Omitido }
+              @case ('ERROR') { Error }
+              @case ('EN_CURSO') { En curso }
+              @default { Pendiente }
+            }
+          </strong>
         </li>
       } @empty {
         <li class="text-cuerpo-secundario-12-5 text-texto-secundario">Todavía no habíamos leído nada.</li>
@@ -63,7 +74,7 @@
       <div class="cristal-estandar rounded-tarjeta-y-campo flex flex-col gap-espacio-8 p-espacio-16">
         <p class="text-cuerpo-destacado-13 text-tinta">¿Cancelar el análisis?</p>
         <p class="text-cuerpo-secundario-12-5 text-texto-secundario">Podrás reanudarlo cuando quieras.</p>
-        <div class="flex gap-espacio-8">
+        <div class="flex flex-wrap gap-espacio-8">
           <app-boton (click)="confirmandoCancelar = false">Seguir esperando</app-boton>
           <app-boton variante="secundario" (click)="cancelar()">Sí, cancelar</app-boton>
         </div>

@@ -1,7 +1,8 @@
 <section class="mx-auto flex w-full max-w-6xl flex-col gap-espacio-16">
-  <header>
+  <header class="portada prismaticos">
+    <img src="escenas/prismaticos.webp" alt="">
     <p class="text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">Tu ficha · Paso 4 de 6</p>
-    <h1 class="mt-espacio-6 font-display text-titulo-pantalla-24 text-tinta">Así te ve internet</h1>
+    <h1>Así te ve internet</h1>
     <p class="mt-espacio-6 text-cuerpo-secundario-12-5 text-texto-secundario">Si algo no está bien, toca el lápiz y cámbialo.</p>
   </header>
 
@@ -10,11 +11,9 @@
   } @else if (estado.tipo === 'error') {
     <app-estado-error (reintentar)="cargar()" />
   } @else if (estado.tipo === 'conDatos') {
-    <!-- Grid aleatorio: cada vez que se entra cambian el orden y el tamaño de los bloques.
-         grid-flow-dense rellena los huecos que dejan los bloques anchos. En el móvil, una columna. -->
-    <div class="grid grid-cols-1 gap-espacio-12 md:grid-flow-row-dense md:grid-cols-4">
+    <div class="grid grid-cols-1 gap-espacio-12 md:grid-cols-6">
       @for (bloque of grid; track bloque.id) {
-        <div [class]="bloque.tamano">
+        <div class="min-w-0 wrap-anywhere" [class]="bloque.tamano">
           @switch (bloque.id) {
             @case ('nombre') {
               <app-bloque-ficha titulo="Tu local" [origen]="estado.ficha.origenPorCampo['nombre']" [editable]="true" (editar)="editar('nombre')">
