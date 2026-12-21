@@ -1,6 +1,6 @@
 import { Component, Input } from '@angular/core';
 
-// Botón del sistema de diseño: primario (amarillo) o secundario (cristal)
+// Botón principal o secundario del panel.
 @Component({
   selector: 'app-boton',
   template: `

@@ -4,7 +4,8 @@ import { Component } from '@angular/core';
 @Component({
   selector: 'app-estado-cargando',
   template: `
-    <div class="flex flex-col gap-espacio-10">
+    <div class="flex flex-col gap-espacio-10" role="status">
+      <span class="sr-only">Cargando…</span>
       <span class="h-4 w-full animate-pulse rounded-chip bg-tinta/10"></span>
       <span class="h-4 w-full animate-pulse rounded-chip bg-tinta/10"></span>
       <span class="h-4 w-3/5 animate-pulse rounded-chip bg-tinta/10"></span>

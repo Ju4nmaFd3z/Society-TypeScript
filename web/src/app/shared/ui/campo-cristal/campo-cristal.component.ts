@@ -8,15 +8,16 @@ let contador = 0;
   selector: 'app-campo-cristal',
   imports: [ReactiveFormsModule],
   template: `
-    <label [for]="id" class="mb-espacio-6 block text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">
+    <label [for]="id">
       {{ etiqueta }}
     </label>
-    <input [id]="id" class="campo-texto" [type]="tipo" [placeholder]="marcador" [formControl]="control" />
+    <input [id]="id" class="campo-texto" [type]="tipo" [placeholder]="marcador" [formControl]="control"
+      [attr.aria-invalid]="error ? true : null" [attr.aria-describedby]="error || ayuda ? id + '-nota' : null" />
 
     @if (error) {
-      <p class="mt-espacio-6 text-cuerpo-pequeno-11-5 text-alerta">{{ error }}</p>
+      <p [id]="id + '-nota'" class="mt-espacio-6 text-cuerpo-pequeno-11-5 text-alerta">{{ error }}</p>
     } @else if (ayuda) {
-      <p class="mt-espacio-6 text-cuerpo-pequeno-11-5 text-texto-terciario">{{ ayuda }}</p>
+      <p [id]="id + '-nota'" class="mt-espacio-6 text-cuerpo-pequeno-11-5 text-texto-terciario">{{ ayuda }}</p>
     }
   `,
 })

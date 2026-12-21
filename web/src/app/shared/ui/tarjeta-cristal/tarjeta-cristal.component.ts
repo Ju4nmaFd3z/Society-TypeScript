@@ -1,6 +1,6 @@
 import { Component, Input } from '@angular/core';
 
-// Tarjeta de cristal: cuanto más texto lleva, más densa
+// Tarjeta de superficie sólida con tres niveles de densidad.
 @Component({
   selector: 'app-tarjeta-cristal',
   template: `

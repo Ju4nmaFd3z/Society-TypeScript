@@ -5,7 +5,7 @@
 @import "@fontsource-variable/dynapuff";
 
 /*
- * Tema «papel y cristal» . Figma Society [Final Version]
+ * Society · tema oscuro del panel
  */
 @theme {
   /*Prioridad para el texto lectura*/
@@ -16,27 +16,26 @@
 
   /* Colores de marca (logotipo, vídeo y grafiti) */
   --color-azul-society: #1033ef;
-  --color-amarillo-society: #f5c518;
+  --color-amarillo-society: #ffda50;
   --color-tinta-marca: #151515;
   --color-papel-marca: #f2f1ec;
   --color-papel-calido: #f4f2ec;
   --color-piedra: #e3e0d8;
   --color-gris-texto: #6f6b62;
-  /* Solo para el velo de la pared; no se usa en ningún otro sitio */
   --color-papel-claro: #fbf8f2;
 
   /* Colores de interfaz */
-  --color-azul: #2440e0;
-  --color-amarillo: #f5c518;
-  --color-tinta: #16161a;
-  --color-texto-secundario: #2e2c36;
-  --color-texto-terciario: #46434f;
-  --color-papel: #f1ece3;
+  --color-azul: #1754e4;
+  --color-amarillo: #ffda50;
+  --color-tinta: #fafaf8;
+  --color-texto-secundario: #d0d0cb;
+  --color-texto-terciario: #bebeb9;
+  --color-papel: #faf8f2;
   --color-blanco: #ffffff;
-  --color-positivo: #1f9d6b;
-  --color-alerta: #d64545;
+  --color-positivo: #9bdabc;
+  --color-alerta: #ff9792;
   --color-tinta-violeta: #221d3b;
-  --color-carbon: #1c1d20;
+  --color-carbon: #141413;
 
   /* Estilos de texto */
   --text-titulo-grande-31: 31px;
@@ -60,17 +59,17 @@
   --text-cuerpo-destacado-13: 13px;
   --text-cuerpo-destacado-13--line-height: normal;
   --text-cuerpo-destacado-13--font-weight: 800;
-  --text-cuerpo-secundario-12-5: 12.5px;
+  --text-cuerpo-secundario-12-5: 14px;
   --text-cuerpo-secundario-12-5--line-height: normal;
   --text-cuerpo-secundario-12-5--font-weight: 600;
-  --text-cuerpo-pequeno-11-5: 11.5px;
+  --text-cuerpo-pequeno-11-5: 13px;
   --text-cuerpo-pequeno-11-5--line-height: normal;
   --text-cuerpo-pequeno-11-5--font-weight: 600;
-  --text-etiqueta-sobretitulo-11-5: 11.5px;
+  --text-etiqueta-sobretitulo-11-5: 13px;
   --text-etiqueta-sobretitulo-11-5--line-height: normal;
   --text-etiqueta-sobretitulo-11-5--font-weight: 800;
   --text-etiqueta-sobretitulo-11-5--letter-spacing: 0.69px;
-  --text-chip-12-5: 12.5px;
+  --text-chip-12-5: 14px;
   --text-chip-12-5--line-height: normal;
   --text-chip-12-5--font-weight: 700;
   --text-boton-16: 16px;
@@ -98,227 +97,76 @@
   /* Iconos */
   --trazo-icono: 1.8px;
 
-  /* Sombras */
-  --shadow-cristal-claro:
-    0 1px 2px -1px rgb(12 16 40 / 0.08),
-    0 14px 30px -12px rgb(12 16 40 / 0.16),
-    0 34px 70px -30px rgb(12 16 40 / 0.104);
-  --shadow-cristal-estandar:
-    0 1px 2px -1px rgb(12 16 40 / 0.1),
-    0 14px 30px -12px rgb(12 16 40 / 0.2),
-    0 34px 70px -30px rgb(12 16 40 / 0.13);
-
-  --shadow-elevacion-tarjeta:
-    0 1px 2px rgb(12 16 40 / 0.06),
-    0 12px 26px -10px rgb(12 16 40 / 0.14),
-    0 28px 60px -26px rgb(12 16 40 / 0.1);
-  --shadow-elevacion-boton-amarillo:
-    0 3px 6px -2px rgb(191 133 0 / 0.2),
-    0 14px 30px -10px rgb(191 133 0 / 0.3),
-    0 32px 70px -28px rgb(191 133 0 / 0.16);
-}
-
-/*
- * PROVISIONAL: manchas de color a la espera de la imagen de la pared de grafitis.
- * Cuando exista, sustituir por: --pared-imagen: url("/pared.webp");
- */
-:root {
-  --pared-imagen:
-    radial-gradient(circle at 12% 78%, rgb(16 51 239 / 0.55), transparent 38%),
-    radial-gradient(circle at 88% 12%, rgb(245 197 24 / 0.6), transparent 36%),
-    radial-gradient(circle at 70% 85%, rgb(16 51 239 / 0.3), transparent 30%);
+  --color-superficie: #252523;
+  --color-borde: #4b4b48;
+  --color-cielo: #badbff;
 }
 
 @layer base {
-  html { font-family: var(--font-sans); }
-  body {
-    background-color: var(--color-papel);
-    color: var(--color-tinta);
-    -webkit-font-smoothing: antialiased; /*Suaviza el texto para Safari y Chrome macOS*/
+  html { font-family: var(--font-sans); color-scheme: dark; }
+  body { background: var(--color-carbon); color: var(--color-tinta); font-weight: 600; }
+  h1, h2, h3 { letter-spacing: -.035em; text-wrap: balance; }
+  button:not(:disabled), label:has(input[type="radio"]) { cursor: pointer; }
+  button:disabled { opacity: .56; }
+  :focus-visible { outline: 3px solid #ffda50; outline-offset: 3px; }
+  a.underline { text-underline-offset: .2em; }
+  input, textarea, select { accent-color: var(--color-azul); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
   }
 }
 
 @layer components {
-  /*
-   * Cristal: claro, estándar y denso. Cuanto más texto lleva la superficie, más densa.
-   * Filo especular: trazo interior de 1,25 px con degradado vertical (95 % → 28 % → 60 %),
-   * dibujado en ::before con una máscara que deja solo el anillo.
-   * Brillo interior: tres sombras interiores. Sombras exteriores: tres capas (--sombra).
-   */
-  .cristal-claro,
-  .cristal-estandar,
-  .cristal-denso {
-    position: relative;
-    background: linear-gradient(to bottom, var(--relleno-a), var(--relleno-b));
-    -webkit-backdrop-filter: blur(var(--desenfoque));
-    backdrop-filter: blur(var(--desenfoque));
-    box-shadow:
-      var(--sombra),
-      inset 0 1.5px 0 rgb(255 255 255 / 0.9),
-      inset 0 0 0 1px rgb(255 255 255 / 0.35),
-      inset 0 -1.5px 3px rgb(12 16 40 / 0.06);
-  }
-  .cristal-claro::before,
-  .cristal-estandar::before,
-  .cristal-denso::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1.25px;
-    pointer-events: none;
-    background: linear-gradient(
-      to bottom,
-      rgb(255 255 255 / 0.95),
-      rgb(255 255 255 / 0.28) 50%,
-      rgb(255 255 255 / 0.6)
-    );
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  }
-  .cristal-claro {
-    --relleno-a: rgb(255 255 255 / 0.46);
-    --relleno-b: rgb(255 255 255 / 0.28);
-    --desenfoque: 18px;
-    --sombra: var(--shadow-cristal-claro);
-  }
-  .cristal-estandar {
-    --relleno-a: rgb(255 255 255 / 0.6);
-    --relleno-b: rgb(255 255 255 / 0.42);
-    --desenfoque: 20px;
-    --sombra: var(--shadow-cristal-estandar);
-  }
-  .cristal-denso {
-    --relleno-a: rgb(255 255 255 / 0.78);
-    --relleno-b: rgb(255 255 255 / 0.66);
-    --desenfoque: 22px;
-    --sombra: var(--shadow-cristal-estandar);
-  }
-
-  /* Iconos */
+  .cristal-claro, .cristal-estandar { background-color: var(--color-superficie); }
+  .cristal-denso { background-color: #20201e; }
   .icono {
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
     fill: none;
     stroke: currentColor;
     stroke-width: var(--trazo-icono);
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-
-  /* Botón primario */
-  .boton-primario {
+  .boton-primario, .boton-secundario, .chip, .chip-activo {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: var(--spacing-boton-primario);
-    padding-inline: 1.5rem;
-    border-radius: var(--radius-boton);
-    background-color: var(--color-amarillo);
-    color: var(--color-tinta);
-    font-size: var(--text-boton-16);
-    font-weight: 800;
-    cursor: pointer;
-    box-shadow:
-      var(--shadow-elevacion-boton-amarillo),
-      inset 0 1.5px 0 rgb(255 255 255 / 0.65),
-      inset 0 -2px 3px rgb(150 99 0 / 0.14);
+    gap: 8px;
+    border-radius: 999px;
+    min-height: 46px;
+    padding: 10px 18px;
+    font-weight: 850;
+    line-height: 1.25;
+    text-align: center;
   }
-
-  /*
-   * Pared de grafitis con su velo. La imagen se pasa en --pared-imagen.
-   * Velo (#FBF8F2): arriba, degradado de 380 px del 90 % al 42 %; en el resto, 42 % uniforme.
-   * El contenido de un .pared debe llevar `relative` para quedar por encima del velo.
-   */
-  .pared {
-    position: relative;
-    background-color: var(--color-papel-marca);
-    background-image: var(--pared-imagen, none);
-    background-size: cover;
-    background-position: center;
-  }
-  .pared::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background:
-      linear-gradient(to bottom, rgb(251 248 242 / 0.9), rgb(251 248 242 / 0.42)) 0 0 / 100% 380px no-repeat,
-      linear-gradient(rgb(251 248 242 / 0.42), rgb(251 248 242 / 0.42)) 0 380px / 100% calc(100% - 380px) no-repeat;
-  }
-
-  /* Elemento de la navegación lateral. El activo es un chip activo: azul de interfaz con texto blanco */
-  .item-navegacion {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-espacio-12);
-    padding: var(--spacing-espacio-10) var(--spacing-espacio-12);
-    border-radius: var(--radius-chip);
-    color: var(--color-texto-secundario);
-    font-size: var(--text-cuerpo-destacado-15);
-    font-weight: 800;
-  }
-  .item-navegacion:hover {
-    background-color: rgb(255 255 255 / 0.6);
-  }
-  .item-navegacion.activo,
-  .item-navegacion.activo:hover {
-    background-color: var(--color-azul);
-    color: var(--color-blanco);
-  }
-
-  /*
-   * Botón secundario: se usa junto a .cristal-claro. Lo usa `app-boton` (shared/ui).
-   */
-  .boton-secundario {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: var(--spacing-boton-primario);
-    padding-inline: 1.5rem;
-    border-radius: var(--radius-boton);
-    color: var(--color-tinta);
-    font-size: var(--text-boton-16);
-    font-weight: 800;
-    cursor: pointer;
-  }
-
-  /*
-   * Chips: .chip-activo (azul, texto blanco) o .chip + .cristal-claro (neutro). Los usa `app-chip` (shared/ui).
-   */
-  .chip,
-  .chip-activo {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--spacing-espacio-6);
-    padding: var(--spacing-espacio-6) var(--spacing-espacio-12);
-    border-radius: var(--radius-chip);
-    font-size: var(--text-chip-12-5);
-    font-weight: 700;
-  }
-  .chip {
-    color: var(--color-tinta);
-  }
-  .chip-activo {
-    background-color: var(--color-azul);
-    color: var(--color-blanco);
-  }
-
-  /*
-   * Campo de texto: blanco al 84 %, radio 20 y elevación de tarjeta. Lo usa `app-campo-cristal` (shared/ui).
-   */
+  .boton-primario, .boton-secundario { min-height: 52px; padding-inline: 25px; }
+  .boton-primario { background: var(--color-azul); color: white; }
+  .boton-secundario { background: #30302e; color: var(--color-tinta); }
+  .boton-primario:hover:not(:disabled), .boton-secundario:hover:not(:disabled) { filter: brightness(1.09); }
+  /* Desactivado en gris neutro: el azul con opacidad sobre carbón se vuelve azul marino. */
+  .boton-primario:disabled { background: #3a3a37; color: #a8a8a2; opacity: 1; }
+  .chip, .chip-activo { font-size: 15px; }
+  .chip { border: 1px solid var(--color-borde); }
+  .chip-activo, .chip[aria-current="true"], .chip:has(:checked) { background: var(--color-cielo); color: #151515; border-color: transparent; }
   .campo-texto {
     width: 100%;
-    padding: var(--spacing-espacio-12) var(--spacing-espacio-16);
-    border-radius: var(--radius-tarjeta-y-campo);
-    background-color: rgb(255 255 255 / 0.84);
-    box-shadow: var(--shadow-elevacion-tarjeta);
+    min-height: 54px;
+    border-radius: 17px;
+    border: 1px solid var(--color-borde);
+    background-color: #262624;
+    padding: 13px 16px;
     color: var(--color-tinta);
-    font-size: var(--text-cuerpo-intro-15);
-    font-weight: 500;
+    font-size: 16px;
+    font-weight: 650;
   }
-
+  .campo-texto::placeholder { color: #bcbcb8; }
+  .campo-texto:focus-visible { outline: 2px solid var(--color-cielo); outline-offset: 1px; }
+  .campo-texto[aria-invalid="true"] { border-color: var(--color-alerta); }
+  app-campo-cristal { display: block; min-width: 0; }
+  app-campo-cristal label { display: block; font-size: 16px; font-weight: 850; margin-bottom: 7px; }
+  app-tarjeta-cristal, .galeria > li, .pagina > * { min-width: 0; overflow-wrap: anywhere; }
+  .marca-society { font: 600 36px/1 "DynaPuff Variable", sans-serif; letter-spacing: -.05em; }
   /* Página del panel: dos columnas en escritorio; la cabecera y lo marcado con .ancho ocupan las dos */
   .pagina {
     display: grid;
@@ -358,38 +206,143 @@
   }
 }
 
-/*
- * Área de contenido en carbón. Va fuera de las capas para ganar a los componentes:
- * redefine los colores de texto y oscurece el cristal, así cada pantalla se adapta sin tocarla.
- */
-.carbon {
-  --color-tinta: #eceef0;
-  --color-texto-secundario: #c4c8cd;
-  --color-texto-terciario: #9ea4ab;
-  --color-alerta: #ff8a80;
-  background-color: var(--color-carbon);
-  color: var(--color-tinta);
+.text-azul { color: var(--color-cielo); }
+.font-display { font-weight: 550; line-height: 1.12; }
+app-acceso .registro .boton-primario { color: var(--color-tinta-marca); }
+app-acceso .clave input { padding-right: 56px; }
+
+/* Mismo encuadre que en móvil, con espacio a la izquierda para el texto de escritorio. */
+.portada {
+  --papel: #dcebf1;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 26px;
+  min-height: clamp(200px,19vw,268px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  background: var(--papel);
+  padding: 28px 54% 28px 4%;
+  color: #141413;
 }
-.carbon :is(.cristal-claro, .cristal-estandar) {
-  --relleno-a: rgb(255 255 255 / 0.08);
-  --relleno-b: rgb(255 255 255 / 0.04);
+.portada:is(.fachada,.prismaticos,.listo) { --papel: #f3efe3; }
+.portada img {
+  position: absolute;
+  right: 0;
+  top: 0;
+  z-index: -1;
+  width: auto;
+  max-width: 58%;
+  height: 100%;
+  aspect-ratio: 2.26;
+  object-fit: cover;
+  object-position: 70% 42%;
+  mask-image: linear-gradient(to right,transparent,#000 38%);
 }
-.carbon .cristal-denso {
-  --relleno-a: rgb(42 44 48 / 0.97);
-  --relleno-b: rgb(36 38 42 / 0.97);
+.portada h1 { font: 550 clamp(34px,3.8vw,54px)/1.04 var(--font-display); color: #141413; }
+.portada p, .portada a { color: #222; max-width: 40ch; line-height: 1.4; }
+.portada a, .portada p:first-of-type:not(:last-child) { margin: 0 0 10px; }
+.portada a:focus-visible { outline-color: #1754e4; }
+.portada.lente { padding-bottom: 124px; }
+.buscador {
+  position: relative;
+  margin: -100px auto 0;
+  display: flex;
+  gap: 12px;
+  padding: 7px 7px 7px 24px;
+  align-items: center;
+  width: min(94%, 680px);
+  background: var(--color-papel);
+  color: #151515;
+  border-radius: 100px;
 }
-.carbon :is(.cristal-claro, .cristal-estandar, .cristal-denso) {
-  box-shadow: 0 12px 30px -14px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.08);
+.buscador app-campo-cristal label { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; }
+.buscador input.campo-texto { background: transparent; padding-inline: 0; border: 0; color: #151515; font-weight: 850; outline: 0; }
+.buscador input::placeholder { color: #51514f; }
+.buscador:focus-within { outline: 3px solid #1754e4; outline-offset: 3px; }
+.buscador .boton-primario:disabled { background: #50504d; opacity: 1; }
+.buscar .manual { align-self: center; padding: 5px; }
+.manual strong { color: var(--color-cielo); margin-left: 6px; }
+.portada:is(.lente, .fotografa) img { object-position: 70% 22%; }
+.portada.estilo img { object-position: 70% top; }
+.resultados .cristal-estandar { display: grid; padding: 0; border-radius: 24px; }
+.resultados .cristal-estandar:has([aria-expanded=true]) { outline: 2px solid var(--color-cielo); }
+.resultados .cristal-estandar > div { padding: 0 18px 18px; }
+/* La foto y el botón comparten fila. Los créditos quedan fuera del botón. */
+.resultados app-fotos-lugar { display: contents; }
+.resultados app-fotos-lugar > div, .resultados button[aria-expanded] {
+  grid-area: 1 / 1;
+  border-radius: 24px;
 }
-.carbon :is(.cristal-claro, .cristal-estandar, .cristal-denso)::before {
-  opacity: 0.15;
+.resultados app-fotos-lugar > div { overflow: hidden; gap: 2px; }
+.resultados app-fotos-lugar > div > div { position: relative; aspect-ratio: auto; border-radius: 0; }
+.resultados app-fotos-lugar img { position: absolute; inset: 0; }
+.resultados app-fotos-lugar p { margin: 10px 18px 14px; }
+.resultados button[aria-expanded] {
+  position: relative;
+  padding: 58px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
 }
-.carbon .campo-texto {
-  background-color: rgb(255 255 255 / 0.08);
+.resultados app-fotos-lugar:has(img) + button {
+  min-height: clamp(288px, 23vw, 350px);
+  background: linear-gradient(transparent 8%, rgb(0 0 0 / .62) 49%, rgb(0 0 0 / .9));
 }
-.carbon .boton-primario {
-  color: #16161a;
+.resultados h2 { font-size: 23px; line-height: 1.1; max-width: 100%; }
+.resultados button[aria-expanded] p:not(.nota) { color: #f4f4ef; }
+.resultados .nota {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  border-radius: 24px;
+  background: var(--color-amarillo);
+  color: var(--color-carbon);
+  padding: 6px 12px;
+  font-weight: 900;
 }
-.carbon .text-azul {
-  color: #9fb0ff;
+.resultados .elegir { display: inline-flex; align-items: center; margin-top: 16px; gap: 9px; font-weight: 850; border-radius: 24px; color: #151515; background: #faf8f2; padding: 11px 16px; }
+.resultados .elegir svg { width: 18px; }
+.pasos-creacion { grid-column: 1/-1; display: flex; align-items: center; gap: 24px; }
+@media (min-width: 1200px) {
+  .pasos-creacion { position: relative; }
+  .pasos-creacion a { position: absolute; left: 0; }
+}
+label:has(input.sr-only:focus-visible) { outline: 3px solid var(--color-amarillo); }
+.pasos-creacion ol { flex: 1; max-width: 540px; display: flex; gap: 10px; text-align: center; margin: auto; }
+.pasos-creacion li { flex: 1; font-weight: 800; border-bottom: 4px solid #373734; padding: 0 0 9px; color: #c5c5c1; }
+.pasos-creacion .hecho { border-color: var(--color-azul); }
+.pasos-creacion [aria-current] { border-color: #ffda50; color: white; }
+.formatos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.formatos label { display: grid; position: relative; gap: 12px; padding: 18px; border-radius: 20px; background: #282826; }
+.formatos label:has(:checked) { color: #141413; background: #c9e6ff; }
+.formatos input { position: absolute; right: 14px; top: 14px; height: 22px; width: 22px; }
+.formatos img { width: 86px; height: 86px; border: 3px solid white; border-radius: 16px; object-fit: cover; transform: rotate(-7deg); }
+.formatos strong { font-size: 19px; font-weight: 900; }
+.paso-analisis { display: flex; gap: 12px; align-items: center; padding: 7px 0; }
+.paso-analisis > span { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 100%; background: #383836; }
+.paso-analisis strong { margin-left: auto; font-size: 14px; color: #cececb; }
+.paso-analisis[data-estado=HECHO] > span { background: #badbff; color: #141413; }
+.paso-analisis[data-estado=HECHO] strong { color: #badbff; }
+.paso-analisis[data-estado=EN_CURSO] strong { color: #ffda50; }
+.paso-analisis[data-estado=ERROR] strong { color: #ff9792; }
+@media (max-width: 760px) {
+  .portada { border-radius: 20px; min-height: 44vw; padding: 22px 50% 22px 16px; }
+  .portada h1 { font-size: clamp(23px,6.8vw,36px); }
+  .portada p, .portada a { font-size: 12px; text-wrap: pretty; }
+  .portada p.uppercase { font-size: 11px; letter-spacing: 0; }
+  .portada img { width: 70%; max-width: none; object-position: 72% 45%; mask-image: linear-gradient(to right,transparent 10%,#000 38%); }
+  .portada.lente { padding-bottom: 92px; }
+  .buscador { margin-top: -92px; width: calc(100% - 20px); padding: 5px 5px 5px 13px; gap: 7px; }
+  .buscador .boton-primario { padding-inline: 14px; min-height: 46px; }
+  .pasos-creacion { flex-wrap: wrap; gap: 12px; }
+  .pasos-creacion ol { min-width: 100%; }
+  .formatos label { padding: 12px; }
+  .formatos img { width: min(18vw,86px); height: min(18vw,86px); }
+  .formatos input { top: 8px; right: 8px; }
+  .galeria { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .acciones app-boton, .acciones .boton-primario { width: 100%; }
 }
