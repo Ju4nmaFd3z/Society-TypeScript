@@ -56,3 +56,21 @@ test('un 429 es LIMITE_ALCANZADO', async () => {
         return e instanceof ErrorApi && e.code === 'LIMITE_ALCANZADO';
     });
 });
+
+test('manda la referencia detrás de la foto y pide la proporción del formato', async () => {
+    let enviado = '';
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+        enviado = String(init.body);
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { data: 'aW1hZ2Vu' } }] } }] }));
+    }) as typeof fetch;
+
+    const referencia = { datos: Buffer.from('ref'), tipo: 'image/png' };
+    await generarImagen('x', foto, 'image/jpeg', [], referencia, 'HISTORIA');
+
+    const cuerpo = JSON.parse(enviado);
+    const partes = cuerpo.contents[0].parts;
+    assert.match(partes[0].text, /style reference/);
+    assert.equal(partes[1].inline_data.mime_type, 'image/jpeg');
+    assert.equal(partes[2].inline_data.mime_type, 'image/png');
+    assert.equal(cuerpo.generationConfig.imageConfig.aspectRatio, '9:16');
+});
