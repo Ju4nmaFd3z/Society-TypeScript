@@ -21,7 +21,7 @@ Reglas:
 - Una diapositiva por foto real del local, en el mismo orden. La primera es la portada.
 - funcion: el papel de la diapositiva, en una o dos palabras (Portada, Plato, Ambiente, Llamada a la acción...).
 - texto: lo que va escrito sobre la imagen. Corto, que se lea de un vistazo.
-- promptImagen: en inglés, cómo mejorar esa foto real con la estética de la referencia. La foto es real: no cambies el plato, el local ni las personas, solo la luz, el color y el encuadre.
+- promptImagen: en inglés, cómo convertir esa foto real en un post con la estética de la referencia: ángulo de cámara, encuadre, luz y dónde y cómo va el texto. El plato, el local y las personas no cambian.
 - pie: el texto de la publicación, con el tono de la ficha del local.
 - hashtags: de 0 a 5, con # delante y sin espacios.
 - textoAlt: describe lo que se ve, para quien no puede ver la imagen.

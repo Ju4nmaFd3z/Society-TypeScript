@@ -1,8 +1,10 @@
 import { ErrorApi } from '../utils/error-api.js';
+import type { Formato } from '../utils/plantilla.js';
 import type { LlamadaGemini } from './gemini.services.js';
 
 // Cliente de Nano Banana 3 (Google AI Studio, D-38): le damos la foto real del
-// local y el prompt de la diapositiva y nos devuelve la foto mejorada.
+// local, la referencia estética y el prompt de la diapositiva, y nos devuelve
+// la diapositiva ya diseñada, con su texto escrito dentro.
 // Usa la misma clave que el resto de llamadas a Gemini (GEMINI_API_KEY).
 
 const URL_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -17,9 +19,23 @@ const ESPERA_MAXIMA_MS = 120_000;
 const MOTIVOS_MODERACION = ['SAFETY', 'IMAGE_SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'IMAGE_PROHIBITED_CONTENT'];
 
 // Reglas que van siempre delante del prompt de la diapositiva
-const REGLAS = `Improve this real photo of a restaurant for an Instagram post.
-Keep the real food, place and people exactly as they are: do not add, remove or change dishes, objects or faces.
-Only adjust light, colour, sharpness and framing. Do not write any text, logo or watermark on the image.`;
+const REGLAS = `Design an Instagram post from the first image, a real photo of a restaurant.
+The food, the place and the people must stay real: do not add, remove or change dishes, objects or faces.
+You can change the camera angle, the framing and the light so it looks like a professional food photo.
+Write the post text exactly as given, without changing a letter, big and easy to read. If there is no post text, write nothing.
+No logos, watermarks or any other words.`;
+
+// Solo cuando también va la referencia
+const REGLA_REFERENCIA = 'The second image is only a style reference: copy its composition, colours, light and lettering, never its food or its place.';
+
+// Proporción que pedimos según el formato, para que sharp no corte el texto al recortar
+const PROPORCIONES: Record<Formato, string> = { CARRUSEL: '4:5', HISTORIA: '9:16' };
+
+// La imagen de la referencia estética, con su tipo (image/png o image/jpeg)
+interface Referencia {
+    datos: Buffer;
+    tipo: string;
+}
 
 // Trozo de la respuesta: texto, razonamiento o una imagen en base64
 interface Parte {
@@ -44,10 +60,12 @@ export async function generarImagen(
     foto: Buffer,
     tipoFoto: string,
     llamadas: LlamadaGemini[],
+    referencia?: Referencia,
+    formato: Formato = 'CARRUSEL',
 ): Promise<Buffer> {
     const inicio = Date.now();
     try {
-        const imagen = await pedirImagen(prompt, foto, tipoFoto);
+        const imagen = await pedirImagen(prompt, foto, tipoFoto, referencia, formato);
         llamadas.push({ modelo: MODELO, valida: true, duracionMs: Date.now() - inicio });
         return imagen;
     } catch (e) {
@@ -56,7 +74,28 @@ export async function generarImagen(
     }
 }
 
-async function pedirImagen(prompt: string, foto: Buffer, tipoFoto: string): Promise<Buffer> {
+async function pedirImagen(
+    prompt: string,
+    foto: Buffer,
+    tipoFoto: string,
+    referencia: Referencia | undefined,
+    formato: Formato,
+): Promise<Buffer> {
+    let instrucciones = REGLAS;
+    if (referencia) {
+        instrucciones += `\n${REGLA_REFERENCIA}`;
+    }
+    instrucciones += `\n\n${prompt}`;
+
+    // Primero la foto real y después, si la hay, la referencia
+    const partes: object[] = [
+        { text: instrucciones },
+        { inline_data: { mime_type: tipoFoto, data: foto.toString('base64') } },
+    ];
+    if (referencia) {
+        partes.push({ inline_data: { mime_type: referencia.tipo, data: referencia.datos.toString('base64') } });
+    }
+
     let respuesta: Response;
     try {
         respuesta = await fetch(`${URL_BASE}/${MODELO}:generateContent`, {
@@ -66,14 +105,12 @@ async function pedirImagen(prompt: string, foto: Buffer, tipoFoto: string): Prom
                 'X-Goog-Api-Key': process.env.GEMINI_API_KEY ?? '',
             },
             body: JSON.stringify({
-                contents: [{
-                    parts: [
-                        { text: `${REGLAS}\n\n${prompt}` },
-                        { inline_data: { mime_type: tipoFoto, data: foto.toString('base64') } },
-                    ],
-                }],
-                // Solo queremos la imagen. La medida final (4:5 o 9:16) la pone sharp al componerla
-                generationConfig: { responseModalities: ['IMAGE'] },
+                contents: [{ parts: partes }],
+                // Solo queremos la imagen, ya en la proporción del formato
+                generationConfig: {
+                    responseModalities: ['IMAGE'],
+                    imageConfig: { aspectRatio: PROPORCIONES[formato] },
+                },
             }),
             signal: AbortSignal.timeout(ESPERA_MAXIMA_MS),
         });

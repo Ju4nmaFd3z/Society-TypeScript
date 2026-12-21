@@ -23,7 +23,7 @@ async function cerrarPiezaSiEstaLista(piezaId: string) {
 }
 
 // Trabajo IMAGEN_DIAPOSITIVA: datos = {diapositivaId, comentario?}. Una sola fase:
-// imagen con Nano Banana 3 o, si falla, la plantilla con la foto real (D-35).
+// diapositiva diseñada por Nano Banana 3 o, si falla, la plantilla con la foto real (D-35).
 export async function imagenDiapositiva(t: trabajo): Promise<ResultadoFase> {
     // comentario solo viene cuando el dueño pide un cambio desde S09
     const { diapositivaId, comentario } = t.datos as { diapositivaId: string; comentario?: string };
@@ -41,6 +41,7 @@ export async function imagenDiapositiva(t: trabajo): Promise<ResultadoFase> {
                     estado: true,
                     formato: true,
                     restaurante_id: true,
+                    referencia: { select: { ruta: true } },
                     recursos: { select: { orden: true, recurso: { select: { ruta: true, mime: true } } } },
                 },
             },
@@ -62,10 +63,16 @@ export async function imagenDiapositiva(t: trabajo): Promise<ResultadoFase> {
     await prisma.diapositiva.update({ where: { id: diapositivaId }, data: { estado: 'GENERANDO' } });
 
     const ultimoIntento = t.intentos >= MAX_REINTENTOS;
-    // Si es un cambio pedido desde S09, el comentario va detrás del prompt del plan
-    const prompt = diapositiva.prompt_imagen && comentario
-        ? `${diapositiva.prompt_imagen}\nChange requested by the owner: ${comentario}`
-        : diapositiva.prompt_imagen;
+    const texto = diapositiva.texto ?? '';
+
+    // Al prompt del plan se le añade el texto que va escrito y, si es un cambio pedido desde S09, el comentario
+    let prompt = diapositiva.prompt_imagen;
+    if (prompt) {
+        prompt += texto ? `\nPost text: "${texto}"` : '\nNo post text.';
+        if (comentario) {
+            prompt += `\nChange requested by the owner: ${comentario}`;
+        }
+    }
     const llamadas: LlamadaGemini[] = [];
     let origen: 'IA' | 'PLANTILLA' = 'PLANTILLA';
 
@@ -82,7 +89,13 @@ export async function imagenDiapositiva(t: trabajo): Promise<ResultadoFase> {
         let base = original;
         if (imagenConfigurada() && prompt) {
             try {
-                base = await generarImagen(prompt, original, foto.mime, llamadas);
+                // La referencia estética que eligió el dueño en S07
+                const rutaReferencia = pieza.referencia.ruta;
+                const referencia = {
+                    datos: await descargarArchivo('referencias', rutaReferencia),
+                    tipo: rutaReferencia.endsWith('.png') ? 'image/png' : 'image/jpeg',
+                };
+                base = await generarImagen(prompt, original, foto.mime, llamadas, referencia, pieza.formato as Formato);
                 origen = 'IA';
             } catch (e) {
                 const esModeracion = e instanceof ErrorApi && e.code === 'MODERACION';
@@ -93,7 +106,8 @@ export async function imagenDiapositiva(t: trabajo): Promise<ResultadoFase> {
             }
         }
 
-        const jpeg = await componerDiapositiva(base, diapositiva.texto ?? '', pieza.formato as Formato);
+        // La IA ya escribe el texto en la imagen: la franja solo va en la plantilla
+        const jpeg = await componerDiapositiva(base, origen === 'IA' ? '' : texto, pieza.formato as Formato);
         const ruta = `${pieza.restaurante_id}/${pieza.id}/${diapositiva.orden}.jpg`;
         await subirArchivo('generadas', ruta, jpeg, 'image/jpeg');
 
