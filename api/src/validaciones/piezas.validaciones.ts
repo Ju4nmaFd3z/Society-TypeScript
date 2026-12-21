@@ -9,9 +9,9 @@ export const listadoPiezas = z.strictObject({
 
 export type ListadoPiezas = z.infer<typeof listadoPiezas>;
 
-// Una foto por diapositiva (D-16)
+// Fotos que se pueden subir. Un carrusel con menos de 3 las repite (utils/diapositivas.ts)
 const FOTOS_POR_FORMATO = {
-    CARRUSEL: { min: 3, max: 5 },
+    CARRUSEL: { min: 1, max: 5 },
     HISTORIA: { min: 1, max: 3 },
 };
 
@@ -57,7 +57,7 @@ function tieneFotosDeSuFormato(p: Campos): boolean {
 // Cuerpo de POST /piezas
 export const piezaNueva = campos
     .refine(tieneCondiciones, 'Indica precio o fechas')
-    .refine(tieneFotosDeSuFormato, 'Un carrusel lleva de 3 a 5 fotos y una historia, de 1 a 3');
+    .refine(tieneFotosDeSuFormato, 'Un carrusel lleva de 1 a 5 fotos y una historia, de 1 a 3');
 
 export type PiezaNueva = z.infer<typeof piezaNueva>;
 
