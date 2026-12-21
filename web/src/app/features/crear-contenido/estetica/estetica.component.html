@@ -1,4 +1,4 @@
-<section class="mx-auto flex w-full max-w-3xl flex-col gap-espacio-16">
+<section class="pagina">
   <header>
     <a
       routerLink="/crear/idea"
@@ -12,17 +12,17 @@
 
   @switch (estado.tipo) {
     @case ('cargando') {
-      <app-estado-cargando />
+      <app-estado-cargando class="ancho" />
     }
     @case ('error') {
-      <app-estado-error
+      <app-estado-error class="ancho"
         mensaje="No hemos podido cargar la ficha o las referencias."
         (reintentar)="cargar()"
       />
     }
     @case ('conDatos') {
-      <app-tarjeta-cristal>
-        <h2 class="font-display text-titulo-cifra-22 text-tinta">Sube una referencia</h2>
+      <section>
+        <h2 class="font-bold text-tinta">Sube una referencia</h2>
         <p id="referencia-archivo-ayuda" class="mt-espacio-6 text-texto-secundario">
           Elige una imagen JPEG o PNG de hasta 10 MB.
         </p>
@@ -32,7 +32,7 @@
           accept="image/jpeg,image/png"
           aria-label="Elegir una imagen de referencia"
           aria-describedby="referencia-archivo-ayuda"
-          class="mt-espacio-8 block w-full"
+          class="mt-espacio-8 block w-full text-cuerpo-secundario-12-5 text-texto-secundario file:mr-espacio-8 file:cursor-pointer file:rounded-full file:border-0 file:bg-white/10 file:px-4 file:py-2 file:font-bold file:text-tinta"
           [disabled]="subiendo"
           (change)="elegirArchivo(selectorReferencia)"
         />
@@ -47,12 +47,12 @@
             </div>
           }
         }
-      </app-tarjeta-cristal>
+      </section>
 
-      <app-tarjeta-cristal>
-        <h2 class="font-display text-titulo-cifra-22 text-tinta">Estética de tu local</h2>
+      <section>
+        <h2 class="font-bold text-tinta">Estética de tu local</h2>
 
-        <h3 class="mt-espacio-10 font-bold text-tinta">Colores</h3>
+        <h3 class="mt-espacio-8 text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">Colores</h3>
         <ul class="mt-espacio-6 flex flex-wrap gap-espacio-10">
           @for (color of estado.ficha.colores; track $index) {
             <li class="flex items-center gap-espacio-6 text-cuerpo-secundario-12-5">
@@ -70,7 +70,7 @@
           }
         </ul>
 
-        <h3 class="mt-espacio-10 font-bold text-tinta">Tonos</h3>
+        <h3 class="mt-espacio-8 text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">Tonos</h3>
         <ul class="mt-espacio-6 flex flex-wrap gap-espacio-8">
           @for (tono of estado.ficha.tonos; track $index) {
             <li class="chip cristal-claro">{{ tono }}</li>
@@ -80,16 +80,16 @@
             </li>
           }
         </ul>
-      </app-tarjeta-cristal>
+      </section>
 
-      <fieldset [disabled]="subiendo">
+      <fieldset class="ancho" [disabled]="subiendo">
         <legend class="mb-espacio-8 font-display text-titulo-cifra-22 text-tinta">
           Elige una referencia
         </legend>
-        <div class="grid gap-espacio-10 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="galeria">
           @for (referencia of estado.referencias; track referencia.id) {
             <label
-              class="cristal-claro flex cursor-pointer flex-col gap-espacio-8 rounded-tarjeta-y-campo p-espacio-10"
+              class="flex cursor-pointer flex-col gap-espacio-6 rounded-tarjeta-y-campo p-espacio-6 has-[:checked]:bg-white/8 has-[:checked]:ring-2 has-[:checked]:ring-azul"
             >
               @if (referencia.imagenUrl) {
                 <img
@@ -118,9 +118,11 @@
         </div>
       </fieldset>
 
-      <app-boton [deshabilitado]="!puedeContinuar" (click)="continuar()">
-        Siguiente: local
-      </app-boton>
+      <div class="acciones">
+        <app-boton [deshabilitado]="!puedeContinuar" (click)="continuar()">
+          Siguiente: local
+        </app-boton>
+      </div>
     }
   }
 </section>

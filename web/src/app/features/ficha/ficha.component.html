@@ -1,4 +1,4 @@
-<section class="mx-auto flex w-full max-w-5xl flex-col gap-espacio-16">
+<section class="mx-auto flex w-full max-w-6xl flex-col gap-espacio-16">
   <header>
     <p class="text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">Tu ficha · Paso 4 de 6</p>
     <h1 class="mt-espacio-6 font-display text-titulo-pantalla-24 text-tinta">Así te ve internet</h1>
@@ -11,8 +11,8 @@
     <app-estado-error (reintentar)="cargar()" />
   } @else if (estado.tipo === 'conDatos') {
     <!-- Grid aleatorio: cada vez que se entra cambian el orden y el tamaño de los bloques.
-         grid-flow-dense rellena los huecos que dejan los bloques grandes. En el móvil, una columna. -->
-    <div class="grid grid-cols-1 gap-espacio-16 md:grid-flow-row-dense md:auto-rows-[minmax(8rem,auto)] md:grid-cols-4">
+         grid-flow-dense rellena los huecos que dejan los bloques anchos. En el móvil, una columna. -->
+    <div class="grid grid-cols-1 gap-espacio-12 md:grid-flow-row-dense md:grid-cols-4">
       @for (bloque of grid; track bloque.id) {
         <div [class]="bloque.tamano">
           @switch (bloque.id) {
@@ -142,9 +142,11 @@
     @if (mensajeConfirmar) {
       <p class="text-cuerpo-secundario-12-5 text-alerta">{{ mensajeConfirmar }}</p>
     }
-    <app-boton [anchoCompleto]="true" [deshabilitado]="!puedeConfirmar || confirmando" (click)="confirmar()">
-      {{ confirmando ? 'Guardando…' : 'Todo correcto, seguir' }}
-    </app-boton>
+    <div class="acciones">
+      <app-boton [deshabilitado]="!puedeConfirmar || confirmando" (click)="confirmar()">
+        {{ confirmando ? 'Guardando…' : 'Todo correcto, seguir' }}
+      </app-boton>
+    </div>
 
     @if (editando) {
       <app-edicion-campo

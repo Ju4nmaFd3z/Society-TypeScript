@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
-import { crearPieza, generarPieza, listarPiezas } from '../services/piezas.services.js';
-import { listadoPiezas, piezaNueva } from '../validaciones/piezas.validaciones.js';
+import { crearPieza, generarPieza, listarPiezas, obtenerPieza, regenerarDiapositiva } from '../services/piezas.services.js';
+import { cambioDiapositiva, listadoPiezas, piezaNueva, posicionDiapositiva } from '../validaciones/piezas.validaciones.js';
 import { leerIdRuta } from '../validaciones/comun.validaciones.js';
 import { ErrorApi } from '../utils/error-api.js';
 
@@ -30,4 +30,26 @@ export async function generar(req: Request, res: Response) {
     const id = leerIdRuta(req, 'No existe esa pieza');
     const pieza = await generarPieza(req.userId!, id);
     res.status(202).json(pieza);
+}
+
+// GET /piezas/{id}
+export async function obtener(req: Request, res: Response) {
+    const id = leerIdRuta(req, 'No existe esa pieza');
+    res.json(await obtenerPieza(req.userId!, id));
+}
+
+// POST /piezas/{id}/diapositivas/{n}/regenerar
+export async function regenerar(req: Request, res: Response) {
+    const id = leerIdRuta(req, 'No existe esa diapositiva');
+    const posicion = posicionDiapositiva.safeParse(req.params.n);
+    if (!posicion.success) {
+        throw new ErrorApi(404, 'NO_ENCONTRADO', 'No existe esa diapositiva');
+    }
+    const cuerpo = cambioDiapositiva.safeParse(req.body);
+    if (!cuerpo.success) {
+        throw new ErrorApi(400, 'VALIDACION', cuerpo.error.issues[0].message);
+    }
+
+    const diapositiva = await regenerarDiapositiva(req.userId!, id, posicion.data, cuerpo.data.comentario);
+    res.status(202).json(diapositiva);
 }

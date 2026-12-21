@@ -83,7 +83,13 @@ export const routes: Routes = [
         ],
       },
       { path: 'contenido', canActivate: [altaCompletada], loadComponent: paginaVacia, data: { titulo: 'Contenido' } },
-      { path: 'contenido/:id', canActivate: [altaCompletada], loadComponent: paginaVacia, data: { titulo: 'Pieza de contenido' } },
+      {
+        path: 'contenido/:id',
+        canActivate: [altaCompletada],
+        loadComponent: () =>
+          import('./features/contenido-creado/contenido-creado.component').then((m) => m.ContenidoCreadoComponent),
+        data: { titulo: 'Contenido creado' },
+      },
       { path: 'contenido/:id/publicar', canActivate: [altaCompletada], loadComponent: paginaVacia, data: { titulo: 'Publicar' } },
       { path: 'oportunidades', canActivate: [altaCompletada], loadComponent: paginaVacia, data: { titulo: 'Oportunidades' } },
       { path: 'oportunidades/:id', canActivate: [altaCompletada], loadComponent: paginaVacia, data: { titulo: 'Oportunidad' } },

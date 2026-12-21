@@ -60,3 +60,13 @@ export const piezaNueva = campos
     .refine(tieneFotosDeSuFormato, 'Un carrusel lleva de 3 a 5 fotos y una historia, de 1 a 3');
 
 export type PiezaNueva = z.infer<typeof piezaNueva>;
+
+// Cuerpo de POST /piezas/{id}/diapositivas/{n}/regenerar
+export const cambioDiapositiva = z.strictObject({
+    comentario: z.string('Falta el comentario').trim()
+        .min(3, 'Cuenta en al menos 3 caracteres qué quieres cambiar')
+        .max(300, 'El comentario tiene como mucho 300 caracteres'),
+});
+
+// La n de la ruta: la posición de la diapositiva, de 1 a 5
+export const posicionDiapositiva = z.string().regex(/^[1-5]$/).transform(Number);

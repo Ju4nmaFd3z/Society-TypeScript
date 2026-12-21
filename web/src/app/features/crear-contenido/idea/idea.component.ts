@@ -3,7 +3,6 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { Router } from '@angular/router';
 import type { components } from '../../../core/api/contrato';
 import { BotonComponent } from '../../../shared/ui/boton/boton.component';
-import { TarjetaCristalComponent } from '../../../shared/ui/tarjeta-cristal/tarjeta-cristal.component';
 import { condicionesSegunTipo, textoRecortado } from '../../../shared/validadores/validadores';
 import { CrearContenidoStore } from '../crear-contenido.store';
 
@@ -13,7 +12,7 @@ type Condiciones = components['schemas']['Condiciones'];
 
 @Component({
   selector: 'app-idea',
-  imports: [ReactiveFormsModule, BotonComponent, TarjetaCristalComponent],
+  imports: [ReactiveFormsModule, BotonComponent],
   templateUrl: './idea.component.html',
 })
 export class IdeaComponent {
