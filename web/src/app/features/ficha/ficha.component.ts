@@ -35,12 +35,6 @@ interface BloqueEnGrid {
   tamano: string;
 }
 
-const BLOQUES: IdBloque[] = ['nombre', 'descripcion', 'valoracion', 'tonos', 'frase', 'colores', 'canales'];
-
-// Solo cambia el ancho: con doble alto los bloques cortos quedaban medio vacíos.
-// Tailwind necesita ver las clases escritas enteras, por eso no se montan con variables.
-const TAMANOS = ['md:col-span-1', 'md:col-span-2'];
-
 // S04 · Así te ve internet: la ficha que ha guardado el análisis
 @Component({
   selector: 'app-ficha',
@@ -57,8 +51,16 @@ export class FichaComponent implements OnInit {
 
   nombreDeCanal = NOMBRE_DE_CANAL;
 
-  // Se sortea al cargar la ficha, no al guardar un campo: así los bloques no saltan mientras editas
-  grid: BloqueEnGrid[] = [];
+  // Mantener el orden de lectura al volver a la ficha o editar un dato.
+  readonly grid: BloqueEnGrid[] = [
+    { id: 'nombre', tamano: 'md:col-span-2' },
+    { id: 'descripcion', tamano: 'md:col-span-2' },
+    { id: 'valoracion', tamano: 'md:col-span-2' },
+    { id: 'tonos', tamano: 'md:col-span-3' },
+    { id: 'frase', tamano: 'md:col-span-3' },
+    { id: 'colores', tamano: 'md:col-span-3' },
+    { id: 'canales', tamano: 'md:col-span-3' },
+  ];
 
   constructor(
     private fichas: FichaApi,
@@ -87,7 +89,6 @@ export class FichaComponent implements OnInit {
         firstValueFrom(this.fichas.obtener(restauranteId)),
         firstValueFrom(this.fichas.resumenGoogle(restauranteId)),
       ]);
-      this.grid = gridAleatorio();
       this.estado = { tipo: 'conDatos', restauranteId, ficha, resumenGoogle };
       this.sesion.nombreLocal.set(ficha.nombre);
     } catch {
@@ -163,31 +164,6 @@ export class FichaComponent implements OnInit {
       this.confirmando = false;
     }
   }
-}
-
-// Cada bloque en un sitio y con un tamaño al azar
-function gridAleatorio(): BloqueEnGrid[] {
-  const grid: BloqueEnGrid[] = [];
-  for (const id of mezclar(BLOQUES)) {
-    grid.push({ id, tamano: alAzar(TAMANOS) });
-  }
-  return grid;
-}
-
-// Devuelve una copia de la lista desordenada (Fisher-Yates: cada orden tiene la misma probabilidad)
-function mezclar<T>(lista: T[]): T[] {
-  const copia = [...lista];
-  for (let i = copia.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const guardado = copia[i];
-    copia[i] = copia[j];
-    copia[j] = guardado;
-  }
-  return copia;
-}
-
-function alAzar<T>(lista: T[]): T {
-  return lista[Math.floor(Math.random() * lista.length)];
 }
 
 // 409: la ficha ha cambiado en otro sitio (otra pestaña, el móvil) mientras se editaba

@@ -8,7 +8,8 @@ import { ActivatedRoute } from '@angular/router';
 @Component({
   selector: 'app-pagina-vacia',
   template: `
-    <section class="cristal-estandar rounded-tarjeta-y-campo p-espacio-16">
+    <section class="portada">
+      <img [src]="'escenas/' + escena + '.webp'" alt="">
       <h1 class="font-display text-titulo-pantalla-24 text-tinta">{{ titulo }}</h1>
       <p class="mt-espacio-8 text-cuerpo-intro-15 text-texto-secundario">Esta sección todavía está vacía.</p>
     </section>
@@ -16,4 +17,8 @@ import { ActivatedRoute } from '@angular/router';
 })
 export class PaginaVaciaComponent {
   protected readonly titulo: string = inject(ActivatedRoute).snapshot.data['titulo'];
+  protected readonly escena = new Map([
+    ['Perfil', 'barista'], ['Calendario', 'papel'], ['Publicar', 'visto'],
+    ['Oportunidades', 'campana'], ['Oportunidad', 'campana'],
+  ]).get(this.titulo) ?? 'primera';
 }

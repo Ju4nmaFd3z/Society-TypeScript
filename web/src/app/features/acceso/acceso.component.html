@@ -1,43 +1,31 @@
-<div class="pared flex min-h-screen items-center justify-center p-espacio-16">
-  <div class="relative w-full max-w-md">
-    <app-tarjeta-cristal densidad="denso" [destacada]="true">
-      <h1 class="font-display text-titulo-pantalla-24 text-tinta">Tu cuenta</h1>
-      <p class="mt-espacio-6 text-cuerpo-secundario-12-5 text-texto-secundario">
-        Crea tu cuenta o entra para guardar tu local y tu contenido.
-      </p>
-
-      <!-- Selector: crear cuenta o iniciar sesión -->
-      <div class="mt-espacio-16 flex gap-espacio-8">
-        <app-chip [activo]="modo === 'crear'" (pulsado)="cambiarModo('crear')">Crear cuenta</app-chip>
-        <app-chip [activo]="modo === 'entrar'" (pulsado)="cambiarModo('entrar')">Iniciar sesión</app-chip>
+<main class="acceso" [class.registro]="modo === 'crear'">
+  <div class="escena">
+    <img [src]="modo === 'crear' ? 'escenas/bienvenida.webp' : 'escenas/perfil.webp'" alt="" />
+    <strong class="marca-society">society</strong>
+  </div>
+  <section>
+    @if (modo === 'crear') {
+      <h1>Ideas que<br>llenan <em>tu local.</em></h1>
+      <p>De tus fotos a una campaña para tu restaurante, con ayuda de la IA.</p>
+    } @else {
+      <h1>Iniciar sesión</h1>
+      <p>Entra para ver tu local y seguir creando contenido.</p>
+    }
+    <form [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
+      <app-campo-cristal etiqueta="Correo electrónico" tipo="email" marcador="nombre@correo.es"
+        [control]="formulario.controls.correo" [error]="errorCorreo" />
+      <div class="clave">
+        <app-campo-cristal etiqueta="Contraseña" [tipo]="verContrasena ? 'text' : 'password'"
+          [marcador]="modo === 'crear' ? 'Mínimo 8 caracteres' : 'Tu contraseña'"
+          [control]="formulario.controls.contrasena" [error]="errorContrasena" />
+        <button type="button" [attr.aria-label]="verContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+          (click)="verContrasena = !verContrasena">
+          <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
+            @if (verContrasena) { <path d="M3 3L21 21"/> }
+          </svg>
+        </button>
       </div>
-
-      <form class="mt-espacio-16 flex flex-col gap-espacio-14" [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
-        <app-campo-cristal
-          etiqueta="Correo electrónico"
-          tipo="email"
-          marcador="nombre@correo.es"
-          [control]="formulario.controls.correo"
-          [error]="errorCorreo"
-        />
-
-        <div>
-          <app-campo-cristal
-            etiqueta="Contraseña"
-            [tipo]="verContrasena ? 'text' : 'password'"
-            [control]="formulario.controls.contrasena"
-            [ayuda]="modo === 'crear' ? 'Mínimo 8 caracteres.' : ''"
-            [error]="errorContrasena"
-          />
-          <button
-            type="button"
-            class="mt-espacio-6 text-cuerpo-pequeno-11-5 font-bold text-azul underline"
-            (click)="verContrasena = !verContrasena"
-          >
-            {{ verContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña' }}
-          </button>
-        </div>
-
         @if (modo === 'crear') {
           <app-casilla [control]="formulario.controls.terminos" [error]="errorTerminos">
             Acepto los términos y la política de privacidad
@@ -45,11 +33,20 @@
         }
 
         @if (mensajeError) {
-          <p class="text-cuerpo-secundario-12-5 text-alerta">{{ mensajeError }}</p>
+          <p role="alert" class="text-cuerpo-secundario-12-5 text-alerta">{{ mensajeError }}</p>
         }
 
-        <app-boton tipo="submit" [anchoCompleto]="true">Continuar</app-boton>
-      </form>
-    </app-tarjeta-cristal>
-  </div>
-</div>
+      <app-boton tipo="submit" [anchoCompleto]="true">
+        {{ modo === 'crear' ? 'Crear mi cuenta' : 'Entrar' }}
+        <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12H20M13 5L20 12L13 19"/></svg>
+      </app-boton>
+    </form>
+    <div class="alternativa">
+      @if (modo === 'crear') {
+        <button type="button" (click)="cambiarModo('entrar')">Ya tengo cuenta</button>
+      } @else {
+        ¿Eres nuevo? <button type="button" (click)="cambiarModo('crear')">Crear cuenta</button>
+      }
+    </div>
+  </section>
+</main>

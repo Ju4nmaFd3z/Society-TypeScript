@@ -5,8 +5,6 @@ import { SesionService } from '../../core/sesion/sesion.service';
 import { BotonComponent } from '../../shared/ui/boton/boton.component';
 import { CampoCristalComponent } from '../../shared/ui/campo-cristal/campo-cristal.component';
 import { CasillaComponent } from '../../shared/ui/casilla/casilla.component';
-import { ChipComponent } from '../../shared/ui/chip/chip.component';
-import { TarjetaCristalComponent } from '../../shared/ui/tarjeta-cristal/tarjeta-cristal.component';
 import { ErrorSociety } from '../../core/api/error-society';
 import { casillaMarcada } from '../../shared/validadores/validadores';
 
@@ -18,10 +16,9 @@ import { casillaMarcada } from '../../shared/validadores/validadores';
     BotonComponent,
     CampoCristalComponent,
     CasillaComponent,
-    ChipComponent,
-    TarjetaCristalComponent,
   ],
   templateUrl: './acceso.component.html',
+  styleUrl: './acceso.component.css',
 })
 export class AccesoComponent {
   modo: 'crear' | 'entrar' = 'crear';

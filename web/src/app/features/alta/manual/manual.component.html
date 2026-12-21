@@ -1,7 +1,8 @@
-<section class="mx-auto flex w-full max-w-3xl flex-col gap-espacio-16">
-  <header>
+<section class="mx-auto flex w-full max-w-5xl flex-col gap-espacio-16">
+  <header class="portada fachada">
+    <img src="escenas/fachada.webp" alt="">
     <a routerLink="/alta/buscar" class="text-cuerpo-secundario-12-5 font-bold text-azul underline">← Atrás</a>
-    <h1 class="mt-espacio-8 font-display text-titulo-pantalla-24 text-tinta">Añade tu local</h1>
+    <h1>Añade tu local</h1>
     <p class="mt-espacio-6 text-cuerpo-secundario-12-5 text-texto-secundario">
       Si tu local no aparece en Google Maps, cuéntanos cómo es para empezar el análisis.
     </p>
@@ -16,7 +17,7 @@
     />
 
     <div>
-      <p class="mb-espacio-6 text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">Tipo de local</p>
+      <p class="mb-espacio-6 font-bold">Tipo de local</p>
       <div class="flex flex-wrap gap-espacio-8">
         @for (tipo of tipos; track tipo.valor) {
           <app-chip [activo]="formulario.controls.tipo.value === tipo.valor" (pulsado)="elegirTipo(tipo.valor)">

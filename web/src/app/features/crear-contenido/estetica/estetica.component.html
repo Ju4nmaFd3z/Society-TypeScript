@@ -1,13 +1,14 @@
 <section class="pagina">
-  <header>
+  <div class="pasos-creacion">
     <a
       routerLink="/crear/idea"
       class="text-cuerpo-secundario-12-5 font-bold text-azul underline"
     >← Volver a Idea</a>
-    <p class="mt-espacio-8 text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">
-      Idea · Estética · Local
-    </p>
-    <h1 class="mt-espacio-8 font-display text-titulo-pantalla-24 text-tinta">Estética</h1>
+    <ol aria-label="Pasos para crear contenido"><li class="hecho">Idea</li><li aria-current="step">Estética</li><li>Fotos</li></ol>
+  </div>
+  <header class="portada estilo">
+    <img src="escenas/estilo.webp" alt="">
+    <h1>Tu estilo</h1>
   </header>
 
   @switch (estado.tipo) {
@@ -21,75 +22,80 @@
       />
     }
     @case ('conDatos') {
-      <section>
-        <h2 class="font-bold text-tinta">Sube una referencia</h2>
-        <p id="referencia-archivo-ayuda" class="mt-espacio-6 text-texto-secundario">
-          Elige una imagen JPEG o PNG de hasta 10 MB.
-        </p>
-        <input
-          #selectorReferencia
-          type="file"
-          accept="image/jpeg,image/png"
-          aria-label="Elegir una imagen de referencia"
-          aria-describedby="referencia-archivo-ayuda"
-          class="mt-espacio-8 block w-full text-cuerpo-secundario-12-5 text-texto-secundario file:mr-espacio-8 file:cursor-pointer file:rounded-full file:border-0 file:bg-white/10 file:px-4 file:py-2 file:font-bold file:text-tinta"
-          [disabled]="subiendo"
-          (change)="elegirArchivo(selectorReferencia)"
-        />
-        @if (subiendo) {
-          <p role="status" class="mt-espacio-8 text-texto-secundario">Subiendo referencia…</p>
-        }
-        @if (errorSubida) {
-          <p role="alert" class="mt-espacio-8 text-alerta">{{ errorSubida }}</p>
-          @if (subidaPendiente) {
-            <div class="mt-espacio-8">
-              <app-boton variante="secundario" (click)="subirReferencia()">Reintentar</app-boton>
-            </div>
+      <div class="grid gap-6">
+        <section>
+          <label class="flex cursor-pointer items-center gap-4 rounded-tarjeta-y-campo bg-papel p-5 text-carbon">
+            <svg class="icono shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg>
+            <span>
+              <strong class="block text-lg">Añadir referencia</strong>
+              <span id="referencia-archivo-ayuda" class="block text-sm">JPEG o PNG de hasta 10 MB</span>
+            </span>
+            <input
+              #selectorReferencia
+              type="file"
+              accept="image/jpeg,image/png"
+              aria-label="Añadir referencia"
+              aria-describedby="referencia-archivo-ayuda"
+              class="sr-only"
+              [disabled]="subiendo"
+              (change)="elegirArchivo(selectorReferencia)"
+            />
+          </label>
+          @if (subiendo) {
+            <p role="status" class="mt-espacio-8 text-texto-secundario">Subiendo referencia…</p>
           }
-        }
-      </section>
-
-      <section>
-        <h2 class="font-bold text-tinta">Estética de tu local</h2>
-
-        <h3 class="mt-espacio-8 text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">Colores</h3>
-        <ul class="mt-espacio-6 flex flex-wrap gap-espacio-10">
-          @for (color of estado.ficha.colores; track $index) {
-            <li class="flex items-center gap-espacio-6 text-cuerpo-secundario-12-5">
-              <span
-                aria-hidden="true"
-                class="size-6 rounded-chip border border-tinta/10"
-                [style.background-color]="color.hex"
-              ></span>
-              {{ color.nombre ?? color.hex }}
-            </li>
-          } @empty {
-            <li class="text-cuerpo-secundario-12-5 text-texto-secundario">
-              Tu ficha todavía no tiene colores.
-            </li>
+          @if (errorSubida) {
+            <p role="alert" class="mt-espacio-8 text-alerta">{{ errorSubida }}</p>
+            @if (subidaPendiente) {
+              <div class="mt-espacio-8">
+                <app-boton variante="secundario" (click)="subirReferencia()">Reintentar</app-boton>
+              </div>
+            }
           }
-        </ul>
+        </section>
 
-        <h3 class="mt-espacio-8 text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">Tonos</h3>
-        <ul class="mt-espacio-6 flex flex-wrap gap-espacio-8">
-          @for (tono of estado.ficha.tonos; track $index) {
-            <li class="chip cristal-claro">{{ tono }}</li>
-          } @empty {
-            <li class="text-cuerpo-secundario-12-5 text-texto-secundario">
-              Tu ficha todavía no tiene tonos.
-            </li>
-          }
-        </ul>
-      </section>
+        <section>
+          <h2 class="font-bold text-tinta">Estética de tu local</h2>
 
-      <fieldset class="ancho" [disabled]="subiendo">
+          <h3 class="mt-espacio-8 text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">Colores</h3>
+          <ul class="mt-espacio-6 flex flex-wrap gap-espacio-10">
+            @for (color of estado.ficha.colores; track $index) {
+              <li class="flex items-center gap-espacio-6 text-cuerpo-secundario-12-5">
+                <span
+                  aria-hidden="true"
+                  class="size-6 rounded-chip border border-tinta/10"
+                  [style.background-color]="color.hex"
+                ></span>
+                {{ color.nombre ?? color.hex }}
+              </li>
+            } @empty {
+              <li class="text-cuerpo-secundario-12-5 text-texto-secundario">
+                Tu ficha todavía no tiene colores.
+              </li>
+            }
+          </ul>
+
+          <h3 class="mt-espacio-8 text-etiqueta-sobretitulo-11-5 uppercase text-texto-terciario">Tonos</h3>
+          <ul class="mt-espacio-6 flex flex-wrap gap-espacio-8">
+            @for (tono of estado.ficha.tonos; track $index) {
+              <li class="chip cristal-claro">{{ tono }}</li>
+            } @empty {
+              <li class="text-cuerpo-secundario-12-5 text-texto-secundario">
+                Tu ficha todavía no tiene tonos.
+              </li>
+            }
+          </ul>
+        </section>
+      </div>
+
+      <fieldset [disabled]="subiendo">
         <legend class="mb-espacio-8 font-display text-titulo-cifra-22 text-tinta">
           Elige una referencia
         </legend>
         <div class="galeria">
           @for (referencia of estado.referencias; track referencia.id) {
             <label
-              class="flex cursor-pointer flex-col gap-espacio-6 rounded-tarjeta-y-campo p-espacio-6 has-[:checked]:bg-white/8 has-[:checked]:ring-2 has-[:checked]:ring-azul"
+              class="flex cursor-pointer flex-col gap-espacio-6 rounded-tarjeta-y-campo p-espacio-6 has-[:checked]:bg-white/8 has-[:checked]:ring-2 has-[:checked]:ring-cielo"
             >
               @if (referencia.imagenUrl) {
                 <img
@@ -120,7 +126,7 @@
 
       <div class="acciones">
         <app-boton [deshabilitado]="!puedeContinuar" (click)="continuar()">
-          Siguiente: local
+          Siguiente · Fotos
         </app-boton>
       </div>
     }
