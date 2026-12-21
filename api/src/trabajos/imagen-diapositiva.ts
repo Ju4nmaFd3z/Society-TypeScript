@@ -4,7 +4,7 @@ import type { LlamadaGemini } from '../services/gemini.services.js';
 import { generarImagen, imagenConfigurada } from '../services/imagen.services.js';
 import { descargarArchivo, subirArchivo } from '../services/storage.services.js';
 import { ErrorApi } from '../utils/error-api.js';
-import { componerDiapositiva, type Formato } from '../utils/plantilla.js';
+import { recortarDiapositiva, type Formato } from '../utils/recorte.js';
 import type { ResultadoFase } from './manejadores.js';
 
 // Reintentos de la fase antes de darla por perdida (los mismos que usa el worker)
@@ -23,7 +23,7 @@ async function cerrarPiezaSiEstaLista(piezaId: string) {
 }
 
 // Trabajo IMAGEN_DIAPOSITIVA: datos = {diapositivaId, comentario?}. Una sola fase:
-// diapositiva diseñada por Nano Banana 3 o, si falla, la plantilla con la foto real (D-35).
+// Nano Banana 3 diseña la diapositiva. Si no sale, la diapositiva y la pieza quedan en ERROR.
 export async function imagenDiapositiva(t: trabajo): Promise<ResultadoFase> {
     // comentario solo viene cuando el dueño pide un cambio desde S09
     const { diapositivaId, comentario } = t.datos as { diapositivaId: string; comentario?: string };
@@ -62,21 +62,19 @@ export async function imagenDiapositiva(t: trabajo): Promise<ResultadoFase> {
 
     await prisma.diapositiva.update({ where: { id: diapositivaId }, data: { estado: 'GENERANDO' } });
 
-    const ultimoIntento = t.intentos >= MAX_REINTENTOS;
-    const texto = diapositiva.texto ?? '';
-
     // Al prompt del plan se le añade el texto que va escrito y, si es un cambio pedido desde S09, el comentario
-    let prompt = diapositiva.prompt_imagen;
-    if (prompt) {
-        prompt += texto ? `\nPost text: "${texto}"` : '\nNo post text.';
-        if (comentario) {
-            prompt += `\nChange requested by the owner: ${comentario}`;
-        }
+    let prompt = diapositiva.prompt_imagen ?? '';
+    prompt += diapositiva.texto ? `\nPost text: "${diapositiva.texto}"` : '\nNo post text.';
+    if (comentario) {
+        prompt += `\nChange requested by the owner: ${comentario}`;
     }
     const llamadas: LlamadaGemini[] = [];
-    let origen: 'IA' | 'PLANTILLA' = 'PLANTILLA';
 
     try {
+        if (!imagenConfigurada()) {
+            throw new Error('Falta GEMINI_API_KEY: sin ella no se pueden diseñar las diapositivas');
+        }
+
         // La foto real que va en esta diapositiva: la del mismo orden
         const foto = pieza.recursos.find((r) => r.orden === diapositiva.orden)?.recurso;
         if (!foto) {
@@ -84,42 +82,33 @@ export async function imagenDiapositiva(t: trabajo): Promise<ResultadoFase> {
         }
         const original = await descargarArchivo('recursos', foto.ruta);
 
-        // Primero con la IA. Si falla, se reintenta la fase y, en el último intento
-        // o si la imagen no cumple las normas, se usa la foto real (plantilla)
-        let base = original;
-        if (imagenConfigurada() && prompt) {
-            try {
-                // La referencia estética que eligió el dueño en S07
-                const rutaReferencia = pieza.referencia.ruta;
-                const referencia = {
-                    datos: await descargarArchivo('referencias', rutaReferencia),
-                    tipo: rutaReferencia.endsWith('.png') ? 'image/png' : 'image/jpeg',
-                };
-                base = await generarImagen(prompt, original, foto.mime, llamadas, referencia, pieza.formato as Formato);
-                origen = 'IA';
-            } catch (e) {
-                const esModeracion = e instanceof ErrorApi && e.code === 'MODERACION';
-                if (!esModeracion && !ultimoIntento) {
-                    throw e;
-                }
-                console.warn(`Diapositiva ${diapositivaId}: se usa la plantilla (${e instanceof Error ? e.message : e})`);
-            }
-        }
+        // La referencia estética que eligió el dueño en S07
+        const rutaReferencia = pieza.referencia.ruta;
+        const referencia = {
+            datos: await descargarArchivo('referencias', rutaReferencia),
+            tipo: rutaReferencia.endsWith('.png') ? 'image/png' : 'image/jpeg',
+        };
 
-        // La IA ya escribe el texto en la imagen: la franja solo va en la plantilla
-        const jpeg = await componerDiapositiva(base, origen === 'IA' ? '' : texto, pieza.formato as Formato);
+        const formato = pieza.formato as Formato;
+        const imagen = await generarImagen(prompt, original, foto.mime, llamadas, referencia, formato);
+        const jpeg = await recortarDiapositiva(imagen, formato);
         const ruta = `${pieza.restaurante_id}/${pieza.id}/${diapositiva.orden}.jpg`;
         await subirArchivo('generadas', ruta, jpeg, 'image/jpeg');
 
         await prisma.diapositiva.update({
             where: { id: diapositivaId },
-            data: { estado: 'GENERADA', imagen_ruta: ruta, origen_imagen: origen, error: null },
+            data: { estado: 'GENERADA', imagen_ruta: ruta, origen_imagen: 'IA', error: null },
         });
         await cerrarPiezaSiEstaLista(pieza.id);
     } catch (e) {
-        // Si ni siquiera la plantilla sale en el último intento, la diapositiva y la pieza quedan en ERROR
-        if (ultimoIntento) {
-            await prisma.diapositiva.update({ where: { id: diapositivaId }, data: { estado: 'ERROR', error: 'INTERNO' } });
+        // Si Google dice que no cumple sus normas no sirve reintentar. Si es otro fallo,
+        // el worker reintenta y solo en el último intento se da por perdida
+        const esModeracion = e instanceof ErrorApi && e.code === 'MODERACION';
+        if (esModeracion || t.intentos >= MAX_REINTENTOS) {
+            await prisma.diapositiva.update({
+                where: { id: diapositivaId },
+                data: { estado: 'ERROR', error: esModeracion ? 'MODERACION' : 'INTERNO' },
+            });
             await prisma.pieza.updateMany({ where: { id: pieza.id, estado: 'GENERANDO' }, data: { estado: 'ERROR' } });
         }
         throw e;
@@ -132,7 +121,7 @@ export async function imagenDiapositiva(t: trabajo): Promise<ResultadoFase> {
                 proveedor: 'GEMINI',
                 modelo: l.modelo,
                 proposito: 'IMAGEN_DIAPOSITIVA',
-                prompt: prompt ?? '',
+                prompt,
                 valida: l.valida,
                 error: l.error,
                 duracion_ms: l.duracionMs,
@@ -140,5 +129,5 @@ export async function imagenDiapositiva(t: trabajo): Promise<ResultadoFase> {
         });
     }
 
-    return { terminado: true, datos: { diapositivaId, origen } };
+    return { terminado: true, datos: { diapositivaId } };
 }

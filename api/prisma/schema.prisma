@@ -278,7 +278,7 @@ model diapositiva {
   texto                 String? // el texto que lleva la imagen
   prompt_imagen         String? // lo que se le pide al modelo de imagen para esta foto
   imagen_ruta           String? // la imagen terminada, dentro del bucket generadas
-  origen_imagen         String? // IA (Nano Banana 3) · PLANTILLA (la foto con el texto, D-35)
+  origen_imagen         String? // IA (Nano Banana 3). PLANTILLA solo en diapositivas antiguas, de antes de SOCIETY-179
   error                 String? // MODERACION · PROVEEDOR_NO_DISPONIBLE · INTERNO, solo en ERROR
   regeneraciones_usadas Int                @default(0) // como máximo 3 (D-17)
   creado_en             DateTime           @default(now()) @db.Timestamptz(6)
